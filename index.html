@@ -5011,52 +5011,58 @@ function renderDonations(){
   box.innerHTML=rows?`<div class="donation-table-wrap"><table class="donation-table donation-register-compact"><thead><tr><th class="donation-no">ت</th><th>رمز المتبرع</th><th>اسم المتبرع</th><th>اسم المستفيد</th><th>المبلغ</th><th>التاريخ</th><th class="donation-action">إجراء</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">لا توجد تبرعات بعد</div>';
 }
 
-function saveFamily(){const _edit=!!editingFamilyCode; if(!hasAction(_edit?'edit':'add','families')){alert('ليس لديك صلاحية هذه العملية.');return}
-const code=_edit?Number(document.getElementById('f-code').value):nextFamilyCode();
-if(!_edit){document.getElementById('f-code').value=String(code);}
-const members=Number(document.getElementById('f-members').value);
-const head=document.getElementById('f-head').value.trim();
-const phone=document.getElementById('f-phone').value.trim();
-const identifier=document.getElementById('f-id').value.trim();
-const social=document.getElementById('f-social').value;
-const address=document.getElementById('f-address').value.trim();
-const addressResult=addressCodeResult(address);
-const addressCode=addressResult.code!==''?String(addressResult.code):document.getElementById('f-address-code').value.trim();
-const job=document.getElementById('f-job').value.trim();
-const salary=document.getElementById('f-salary').value.trim();
-const hasSalary=document.getElementById('f-has-salary').value;
-const salarySource=document.getElementById('f-salary-source').value.trim();
-const rights=document.getElementById('f-rights').value;
-const housing=document.getElementById('f-housing').value;
-const status=document.getElementById('f-status').value;
-if(!code||!members||!head||!phone||!identifier||!social||!hasSalary){alert('يرجى إدخال اسم رب الأسرة والهاتف ورقم العائلة وعدد الأفراد والمعرف والحالة الاجتماعية وتحديد هل لديه راتب');return}
-if(hasSalary==='نعم'&&!salarySource){alert('يرجى إدخال الجهة المانحة للراتب');return}
-if(families.some(x=>Number(x.c)===code)){alert('رقم العائلة مستخدم مسبقاً');return}
-const item={c:code,n:'عائلة '+head,head:head,phone:phone,createdAt:Date.now(),updatedAt:Date.now(),social:social,hasSalary:hasSalary,salarySource:salarySource,address:address,addressCode:addressCode?Number(addressCode):'',landmark:document.getElementById('f-landmark').value.trim(),map:document.getElementById('f-map').value.trim(),i:identifier,m:members,j:job||'غير محدد',s:(salary||'0')+' د.ع',h:housing||'غير محدد',r:rights||'غير محدد',st:status};
-families.unshift(item);
-try{
-  const data=JSON.stringify(families);
-  localStorage.setItem('warith_families_v2',data);
-  localStorage.setItem('warith_families',data);
-  const check=JSON.parse(localStorage.getItem('warith_families_v2')||'[]');
-  if(!check.length || Number(check[0].c)!==code) throw new Error('save verify failed');
-}catch(e){
-  families.shift();
-  alert('تم إدخال البيانات لكن تعذر تخزينها على هذا المتصفح. تأكد من السماح بالتخزين للموقع ثم أعد المحاولة.');
-  return;
-}
-renderFamilies();
-alert('تم حفظ العائلة بنجاح ✓');
-['f-head','f-phone','f-members','f-id','f-job','f-salary','f-salary-source','f-landmark','f-address','f-address-code','f-map'].forEach(id=>{const e=document.getElementById(id);if(e)e.value=''});if(document.getElementById('f-code'))document.getElementById('f-code').value=String(nextFamilyCode());
-document.getElementById('f-social').value='';
-document.getElementById('f-has-salary').value='';
-document.getElementById('f-salary-source').value='';
-document.getElementById('f-rights').value='';
-document.getElementById('f-housing').value='';
-document.getElementById('f-status').value='مستمر';
-document.getElementById('location-status').textContent='اضغط «إضافة موقع» لاستخدام موقع الهاتف الحالي.';
-if(document.getElementById('f-address-code-note'))document.getElementById('f-address-code-note').textContent='سيُحدد تلقائياً من عنوان السكن.';
-showScreen('families');
+async function saveFamily(){
+  const _edit=!!editingFamilyCode;
+  if(!hasAction(_edit?'edit':'add','families')){alert('ليس لديك صلاحية هذه العملية.');return}
+  const existing=_edit?families.find(x=>Number(x.c)===Number(editingFamilyCode)):null;
+  if(_edit&&!existing){alert('تعذر العثور على العائلة المراد تعديلها.');return}
+  const code=_edit?Number(editingFamilyCode):nextFamilyCode();
+  if(!_edit){const field=document.getElementById('f-code');if(field)field.value=String(code);}
+  const members=Number(document.getElementById('f-members').value);
+  const head=document.getElementById('f-head').value.trim();
+  const phone=document.getElementById('f-phone').value.trim();
+  const identifier=document.getElementById('f-id').value.trim();
+  const social=document.getElementById('f-social').value;
+  const address=document.getElementById('f-address').value.trim();
+  const addressResult=addressCodeResult(address);
+  const addressCode=addressResult.code!==''?String(addressResult.code):document.getElementById('f-address-code').value.trim();
+  const job=document.getElementById('f-job').value.trim();
+  const salary=document.getElementById('f-salary').value.trim();
+  const hasSalary=document.getElementById('f-has-salary').value;
+  const salarySource=document.getElementById('f-salary-source').value.trim();
+  const rights=document.getElementById('f-rights').value;
+  const housing=document.getElementById('f-housing').value;
+  const status=document.getElementById('f-status').value;
+  if(!code||!members||!head||!phone||!identifier||!social||!hasSalary){alert('يرجى إدخال اسم رب الأسرة والهاتف ورقم العائلة وعدد الأفراد والمعرف والحالة الاجتماعية وتحديد هل لديه راتب');return}
+  if(hasSalary==='نعم'&&!salarySource){alert('يرجى إدخال الجهة المانحة للراتب');return}
+  if(!_edit&&families.some(x=>Number(x.c)===code)){alert('رقم العائلة مستخدم مسبقاً');return}
+  const now=new Date().toISOString();
+  const item={...(existing||{}),c:code,n:'عائلة '+head,head,phone,
+    createdAt:existing?.createdAt||now,updatedAt:now,social,hasSalary,salarySource,
+    address,addressCode:addressCode?Number(addressCode):'',
+    landmark:document.getElementById('f-landmark').value.trim(),
+    map:document.getElementById('f-map').value.trim(),i:identifier,m:members,
+    j:job||'غير محدد',s:(salary||'0')+' د.ع',h:housing||'غير محدد',
+    r:rights||'غير محدد',st:status};
+  const btn=document.querySelector('#add-family button.action.primary');
+  const oldLabel=btn?.textContent;
+  if(btn){btn.disabled=true;btn.textContent='جارٍ التحقق من الحفظ…'}
+  try{
+    await warithCommitRecord('families',item);
+    renderFamilies();
+    alert(_edit?'تم تعديل العائلة والتحقق من حفظها في السحابة ✓':'تم حفظ العائلة والتحقق من ظهورها في السحابة ✓');
+    ['f-head','f-phone','f-members','f-id','f-job','f-salary','f-salary-source','f-landmark','f-address','f-address-code','f-map'].forEach(id=>{const e=document.getElementById(id);if(e)e.value=''});
+    ['f-social','f-has-salary','f-rights','f-housing'].forEach(id=>{const e=document.getElementById(id);if(e)e.value=''});
+    document.getElementById('f-status').value='مستمر';
+    if(document.getElementById('f-code'))document.getElementById('f-code').value=String(nextFamilyCode());
+    document.getElementById('location-status').textContent='اضغط «إضافة موقع» لاستخدام موقع الهاتف الحالي.';
+    if(document.getElementById('f-address-code-note'))document.getElementById('f-address-code-note').textContent='سيُحدد تلقائياً من عنوان السكن.';
+    editingFamilyCode=null;
+    showScreen('families');
+  }catch(e){
+    console.error('Warith family save failed:',e);
+    alert('لم يتم اعتماد حفظ العائلة. لم يتم عرض رسالة نجاح.\\n'+(e?.message||e));
+  }finally{if(btn){btn.disabled=false;btn.textContent=oldLabel||'حفظ'}}
 }
 
 function editFamily(){if(!hasAction('edit','families')){alert('ليس لديك صلاحية تعديل العوائل.');return}
