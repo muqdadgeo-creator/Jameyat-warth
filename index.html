@@ -5662,15 +5662,22 @@ function warithNewRecordId(records){
   return candidate;
 }
 const warithRecordSaveLocks=new Map();
+async function warithWithRecordLock(entity,key,operation){
+  const lockKey=String(entity)+'::'+String(key);
+  const previous=warithRecordSaveLocks.get(lockKey)||Promise.resolve();
+  const task=previous.catch(()=>{}).then(operation);
+  warithRecordSaveLocks.set(lockKey,task);
+  try{return await task}
+  finally{if(warithRecordSaveLocks.get(lockKey)===task)warithRecordSaveLocks.delete(lockKey)}
+}
+
 async function warithSaveRecordConfirmed(entity,item){
   const cfg=warithSyncCfg(entity);
   if(!cfg||!item||typeof item!=='object')throw new Error('نوع السجل أو بياناته غير صالحة');
   const key=String(cfg.id(item)||'').trim();
   if(!key||key==='undefined'||key==='null')throw new Error('معرّف السجل غير صالح');
   if(!navigator.onLine)throw new Error('لا يوجد اتصال بالإنترنت؛ لم يتم اعتماد الحفظ');
-  const lockKey=entity+'::'+key;
-  const previous=warithRecordSaveLocks.get(lockKey)||Promise.resolve();
-  const task=previous.catch(()=>{}).then(async()=>{
+  return warithWithRecordLock(entity,key,async()=>{
     const sb=window.warithSupabase||await window.warithSupabaseReady;
     if(!sb)throw new Error('خدمة Supabase غير متاحة');
     window.warithSupabase=sb;
@@ -5680,30 +5687,21 @@ async function warithSaveRecordConfirmed(entity,item){
     const timestamp=new Date().toISOString();
     item.updatedAt=timestamp;
     const cloudItem=await warithStoragePrepareCloudRecord(entity,key,item);
-    const {error}=await sb.from('client_sync_records').upsert({
-      entity,record_key:key,data:cloudItem,updated_at:timestamp,deleted:false
-    },{onConflict:'entity,record_key'});
+    const {error}=await sb.from('client_sync_records').upsert({entity,record_key:key,data:cloudItem,updated_at:timestamp,deleted:false},{onConflict:'entity,record_key'});
     if(error)throw error;
-    const {data:verified,error:verifyError}=await sb.from('client_sync_records')
-      .select('entity,record_key,data,deleted,updated_at')
-      .eq('entity',entity).eq('record_key',key).maybeSingle();
+    const {data:verified,error:verifyError}=await sb.from('client_sync_records').select('entity,record_key,data,deleted,updated_at').eq('entity',entity).eq('record_key',key).maybeSingle();
     if(verifyError)throw verifyError;
-    if(!verified||verified.deleted||String(verified.entity)!==entity||
-      String(verified.record_key)!==key||!verified.data||
-      String(cfg.id(verified.data)||'')!==key)
+    if(!verified||verified.deleted||String(verified.entity)!==entity||String(verified.record_key)!==key||!verified.data||String(cfg.id(verified.data)||'')!==key)
       throw new Error('لم يتم العثور على السجل نفسه بعد الحفظ السحابي');
     for(const field of Object.keys(cloudItem)){
-      if(JSON.stringify(verified.data[field])!==JSON.stringify(cloudItem[field]))
-        throw new Error('تعذر مطابقة بيانات السجل المحفوظ ('+field+')');
+      if(JSON.stringify(verified.data[field])!==JSON.stringify(cloudItem[field]))throw new Error('تعذر مطابقة بيانات السجل المحفوظ ('+field+')');
     }
     if(warithSyncShadow[entity])warithSyncShadow[entity].set(key,verified.data);
     if(warithSyncDeleted[entity])warithSyncDeleted[entity].delete(key);
     return true;
   });
-  warithRecordSaveLocks.set(lockKey,task);
-  try{return await task;}
-  finally{if(warithRecordSaveLocks.get(lockKey)===task)warithRecordSaveLocks.delete(lockKey);}
 }
+
 async function warithCommitRecord(entity,item){
   const cfg=warithSyncCfg(entity);
   if(!cfg)throw new Error('نوع السجل غير مدعوم');
@@ -6910,60 +6908,72 @@ async function warithSyncPushChanges(entity,force=false){
   const cfg=warithSyncCfg(entity);
   if(!cfg||(!warithSyncReady&&!force)||!window.warithSupabase)return false;
   const arr=Array.isArray(warithSyncArray(entity))?warithSyncArray(entity):[];
-  const prev=warithSyncShadow[entity]||new Map(),rows=[],seen=new Set();
+  const candidates=[],seen=new Set();
   for(const item of arr){
     if(!item||typeof item!=='object')continue;
     const key=String(cfg.id(item)||'');
     if(!key||key==='undefined'||key==='null'||seen.has(key))continue;
-    seen.add(key);
-    const old=prev.get(key),oldDeleted=!!old?.__warithDeleted;
-    const oldTs=Date.parse(old?.updatedAt||old?.updated_at||0)||0;
-    const itemTs=Date.parse(item.updatedAt||item.updated_at||0)||Date.now();
-    const v=item.updatedAt||item.updated_at;
-    const d=typeof v==='number'||/^\d{10,13}$/.test(String(v||''))?new Date(Number(v)):new Date(v||Date.now());
-    const ts=Number.isNaN(d.getTime())?new Date().toISOString():d.toISOString();
-    if(oldDeleted&&itemTs<=oldTs)continue;
-    const cloudData=await warithStoragePrepareCloudRecord(entity,key,item);
-    if(!old||oldDeleted||JSON.stringify(old)!==JSON.stringify(cloudData)||force){
-      rows.push({entity,record_key:key,data:cloudData,updated_at:ts,deleted:false});
+    seen.add(key);candidates.push({key,deleted:false});
+  }
+  for(const [key] of warithSyncDeleted[entity]||new Map()){
+    const clean=String(key);if(clean&&!seen.has(clean)){seen.add(clean);candidates.push({key:clean,deleted:true})}
+  }
+  if(!candidates.length)return true;
+  const sb=window.warithSupabase,success=[],failures=[];
+  for(let offset=0;offset<candidates.length;offset+=100){
+    const batch=candidates.slice(offset,offset+100);
+    const results=await Promise.all(batch.map(async candidate=>{
+      try{
+        return await warithWithRecordLock(entity,candidate.key,async()=>{
+          const currentRows=warithSyncArray(entity)||[];
+          const current=currentRows.find(x=>String(cfg.id(x)||'')===candidate.key);
+          if(candidate.deleted){
+            const pendingTs=warithSyncDeleted[entity]?.get(candidate.key);
+            if(!pendingTs||current)return {skipped:true};
+            const row={entity,record_key:candidate.key,data:null,updated_at:pendingTs,deleted:true};
+            const {error}=await sb.from('client_sync_records').upsert(row,{onConflict:'entity,record_key'});
+            if(error)throw error;
+            warithSyncDeleted[entity]?.delete(candidate.key);
+            warithSyncShadow[entity]?.set(candidate.key,{__warithDeleted:true,updatedAt:pendingTs});
+            return {row};
+          }
+          if(!current)return {skipped:true};
+          const old=warithSyncShadow[entity]?.get(candidate.key);
+          const oldDeleted=!!old?.__warithDeleted;
+          const itemTs=Date.parse(current.updatedAt||current.updated_at||0)||Date.now();
+          const oldTs=Date.parse(old?.updatedAt||old?.updated_at||0)||0;
+          if(oldDeleted&&itemTs<=oldTs)return {skipped:true};
+          const cloudData=await warithStoragePrepareCloudRecord(entity,candidate.key,current);
+          if(old&&!oldDeleted&&JSON.stringify(old)===JSON.stringify(cloudData)&&!force)return {skipped:true};
+          const rawTs=current.updatedAt||current.updated_at;
+          const d=typeof rawTs==='number'||/^\d{10,13}$/.test(String(rawTs||''))?new Date(Number(rawTs)):new Date(rawTs||Date.now());
+          const ts=Number.isNaN(d.getTime())?new Date().toISOString():d.toISOString();
+          const row={entity,record_key:candidate.key,data:cloudData,updated_at:ts,deleted:false};
+          const {error}=await sb.from('client_sync_records').upsert(row,{onConflict:'entity,record_key'});
+          if(error)throw error;
+          warithSyncShadow[entity]?.set(candidate.key,cloudData);
+          warithSyncDeleted[entity]?.delete(candidate.key);
+          return {row};
+        });
+      }catch(error){return {error,key:candidate.key}}
+    }));
+    for(const result of results){
+      if(result?.error)failures.push(result);
+      else if(result?.row)success.push(result.row);
     }
   }
-  for(const [key,ts] of warithSyncDeleted[entity]||new Map())
-    rows.push({entity,record_key:String(key),data:null,updated_at:ts,deleted:true});
-  if(!rows.length)return true;
-  const sb=window.warithSupabase,success=[];
-  // Try normal bulk writes first. If one bad row rejects a batch, isolate it.
-  for(let offset=0;offset<rows.length;offset+=100){
-    const batch=rows.slice(offset,offset+100);
-    const {error}=await sb.from('client_sync_records').upsert(batch,{onConflict:'entity,record_key'});
-    if(!error){success.push(...batch);continue}
-    console.warn('Warith cloud batch failed; retrying rows individually:',entity,error);
-    for(const row of batch){
-      const {error:rowError}=await sb.from('client_sync_records').upsert([row],{onConflict:'entity,record_key'});
-      if(rowError)console.warn('Warith cloud row failed:',entity,row.record_key,rowError);
-      else success.push(row);
-    }
-  }
-  for(const row of success){
-    if(row.deleted){
-      warithSyncDeleted[entity]?.delete(row.record_key);
-      warithSyncShadow[entity].set(row.record_key,{__warithDeleted:true,updatedAt:row.updated_at});
-    }else warithSyncShadow[entity].set(String(row.record_key),row.data);
-  }
-  if(success.length!==rows.length){
-    const succeeded=new Set(success);
-    const failedKeys=rows.filter(row=>!succeeded.has(row)).map(row=>row.record_key);
-    throw new Error('تعذر رفع '+failedKeys.length+' سجل/سجلات من '+entity+'؛ ستتم إعادة المحاولة. المفاتيح: '+failedKeys.slice(0,10).join(','));
+  if(failures.length){
+    console.warn('Warith cloud sync rows failed:',entity,failures);
+    throw new Error('تعذر رفع '+failures.length+' سجل/سجلات من '+entity+'؛ ستتم إعادة المحاولة. المفاتيح: '+failures.slice(0,10).map(x=>x.key).join(','));
   }
   return true;
 }
+
 async function warithSyncDeleteRecord(entity,key){
   const cleanKey=String(key??'').trim();
   if(!entity||!cleanKey||cleanKey==='undefined'||cleanKey==='null')throw new Error('مفتاح الحذف غير صالح');
   if(!navigator.onLine)throw new Error('لا يوجد اتصال بالإنترنت؛ لم يتم اعتماد الحذف');
-  const lockKey=entity+'::'+cleanKey;
-  const previous=warithRecordSaveLocks?.get(lockKey)||Promise.resolve();
-  const task=previous.catch(()=>{}).then(async()=>{
+  return warithWithRecordLock(entity,cleanKey,async()=>{
     const sb=window.warithSupabase||await window.warithSupabaseReady;
     if(!sb)throw new Error('خدمة السحابة غير متاحة؛ لم يتم حذف السجل');
     const session=await sb.auth.getSession();
@@ -6971,9 +6981,7 @@ async function warithSyncDeleteRecord(entity,key){
     const ts=new Date().toISOString();
     const {error}=await sb.from('client_sync_records').upsert({entity,record_key:cleanKey,data:null,updated_at:ts,deleted:true},{onConflict:'entity,record_key'});
     if(error)throw error;
-    const {data:verified,error:verifyError}=await sb.from('client_sync_records')
-      .select('entity,record_key,deleted,data,updated_at')
-      .eq('entity',entity).eq('record_key',cleanKey).maybeSingle();
+    const {data:verified,error:verifyError}=await sb.from('client_sync_records').select('entity,record_key,deleted,data,updated_at').eq('entity',entity).eq('record_key',cleanKey).maybeSingle();
     if(verifyError)throw verifyError;
     if(!verified||verified.deleted!==true||String(verified.entity)!==entity||String(verified.record_key)!==cleanKey)
       throw new Error('لم يتم تأكيد الحذف السحابي للسجل المحدد');
@@ -6981,9 +6989,6 @@ async function warithSyncDeleteRecord(entity,key){
     if(warithSyncDeleted[entity])warithSyncDeleted[entity].delete(cleanKey);
     return true;
   });
-  if(typeof warithRecordSaveLocks!=='undefined')warithRecordSaveLocks.set(lockKey,task);
-  try{return await task;}
-  finally{if(warithRecordSaveLocks?.get(lockKey)===task)warithRecordSaveLocks.delete(lockKey);}
 }
 
 /* WARITH MOVING TICKER */
