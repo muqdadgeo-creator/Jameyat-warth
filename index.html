@@ -5785,37 +5785,61 @@ function toggleProgramFamily(code,checked){
   renderProgramFamilyPicker();
 }
 async function toggleProgramReceived(programIndex,code,received){const i=programSelectedFamilies.findIndex(v=>v.familyCode===Number(code));if(i<0)return;programSelectedFamilies[i].received=!!received;const p=programs[programIndex];if(!p)return;p.families=programSelectedFamilies.map(v=>({familyCode:Number(v.familyCode),received:!!v.received}));const ok=await persistProgramRecipientsToCloud(programIndex);if(!ok)alert('تم تغيير حالة الاستلام محلياً، لكن تعذر تأكيد حفظها سحابياً. تحقق من الاتصال ثم اضغط «حفظ حالة الاستلام» لإعادة المحاولة.');}
+const warithRecordSaveLocks=new Map();
 async function warithSaveRecordConfirmed(entity,item){
   const cfg=warithSyncCfg(entity);
   if(!cfg||!item||typeof item!=='object')throw new Error('نوع السجل أو بياناته غير صالحة');
-  const key=String(cfg.id(item)||'');
+  const key=String(cfg.id(item)||'').trim();
   if(!key||key==='undefined'||key==='null')throw new Error('معرّف السجل غير صالح');
-  const sb=window.warithSupabase||await window.warithSupabaseReady;
-  if(!sb)throw new Error('خدمة Supabase غير متاحة');
-  window.warithSupabase=sb;
-  const session=await sb.auth.getSession();
-  if(!session?.data?.session?.user)throw new Error('انتهت جلسة الدخول؛ سجّل الدخول ثم أعد المحاولة');
   if(!navigator.onLine)throw new Error('لا يوجد اتصال بالإنترنت؛ لم يتم اعتماد الحفظ');
-  item.updatedAt=new Date().toISOString();
-  const cloudItem=await warithStoragePrepareCloudRecord(entity,key,item);
-  const {error}=await sb.from('client_sync_records').upsert({
-    entity,record_key:key,data:cloudItem,updated_at:item.updatedAt,deleted:false
-  },{onConflict:'entity,record_key'});
-  if(error)throw error;
-  const {data:verified,error:verifyError}=await sb.from('client_sync_records')
-    .select('entity,record_key,data,deleted,updated_at')
-    .eq('entity',entity).eq('record_key',key).maybeSingle();
-  if(verifyError)throw verifyError;
-  if(!verified||verified.deleted||String(verified.entity)!==entity||String(verified.record_key)!==key||!verified.data||String(verified.data.id)!==key)
-    throw new Error('لم يتم العثور على السجل نفسه بعد الحفظ السحابي');
-  for(const field of Object.keys(cloudItem)){
-    if(JSON.stringify(verified.data[field])!==JSON.stringify(cloudItem[field]))
-      throw new Error('تعذر مطابقة بيانات السجل المحفوظ ('+field+')');
-  }
-  if(warithSyncShadow[entity])warithSyncShadow[entity].set(key,verified.data);
-  if(warithSyncDeleted[entity])warithSyncDeleted[entity].delete(key);
-  return true;
+  const lockKey=entity+'::'+key;
+  const previous=warithRecordSaveLocks.get(lockKey)||Promise.resolve();
+  const task=previous.catch(()=>{}).then(async()=>{
+    const sb=window.warithSupabase||await window.warithSupabaseReady;
+    if(!sb)throw new Error('خدمة Supabase غير متاحة');
+    window.warithSupabase=sb;
+    let sessionResult=await sb.auth.getSession();
+    if(!sessionResult?.data?.session?.user)sessionResult=await sb.auth.refreshSession();
+    if(!sessionResult?.data?.session?.user)throw new Error('انتهت جلسة الدخول؛ سجّل الدخول ثم أعد المحاولة');
+    const timestamp=new Date().toISOString();
+    item.updatedAt=timestamp;
+    const cloudItem=await warithStoragePrepareCloudRecord(entity,key,item);
+    const {error}=await sb.from('client_sync_records').upsert({
+      entity,record_key:key,data:cloudItem,updated_at:timestamp,deleted:false
+    },{onConflict:'entity,record_key'});
+    if(error)throw error;
+    const {data:verified,error:verifyError}=await sb.from('client_sync_records')
+      .select('entity,record_key,data,deleted,updated_at')
+      .eq('entity',entity).eq('record_key',key).maybeSingle();
+    if(verifyError)throw verifyError;
+    if(!verified||verified.deleted||String(verified.entity)!==entity||
+      String(verified.record_key)!==key||!verified.data||
+      String(cfg.id(verified.data)||'')!==key)
+      throw new Error('لم يتم العثور على السجل نفسه بعد الحفظ السحابي');
+    for(const field of Object.keys(cloudItem)){
+      if(JSON.stringify(verified.data[field])!==JSON.stringify(cloudItem[field]))
+        throw new Error('تعذر مطابقة بيانات السجل المحفوظ ('+field+')');
+    }
+    if(warithSyncShadow[entity])warithSyncShadow[entity].set(key,verified.data);
+    if(warithSyncDeleted[entity])warithSyncDeleted[entity].delete(key);
+    return true;
+  });
+  warithRecordSaveLocks.set(lockKey,task);
+  try{return await task;}
+  finally{if(warithRecordSaveLocks.get(lockKey)===task)warithRecordSaveLocks.delete(lockKey);}
 }
+async function warithCommitRecord(entity,item){
+  const cfg=warithSyncCfg(entity);
+  if(!cfg)throw new Error('نوع السجل غير مدعوم');
+  await warithSaveRecordConfirmed(entity,item);
+  const key=String(cfg.id(item)||'');
+  const arr=warithSyncArray(entity);
+  const index=arr.findIndex(x=>String(cfg.id(x)||'')===key);
+  if(index>=0)arr[index]=item;else arr.unshift(item);
+  warithSyncLocalSet(cfg,arr);
+  return item;
+}
+
 async function saveActivity(){
   if(window.warithActivitySaving)return;
   const _edit=editingActivityIndex!==null;
