@@ -5785,12 +5785,86 @@ function toggleProgramFamily(code,checked){
   renderProgramFamilyPicker();
 }
 async function toggleProgramReceived(programIndex,code,received){const i=programSelectedFamilies.findIndex(v=>v.familyCode===Number(code));if(i<0)return;programSelectedFamilies[i].received=!!received;const p=programs[programIndex];if(!p)return;p.families=programSelectedFamilies.map(v=>({familyCode:Number(v.familyCode),received:!!v.received}));const ok=await persistProgramRecipientsToCloud(programIndex);if(!ok)alert('تم تغيير حالة الاستلام محلياً، لكن تعذر تأكيد حفظها سحابياً. تحقق من الاتصال ثم اضغط «حفظ حالة الاستلام» لإعادة المحاولة.');}
-async function saveActivity(){const _edit=editingActivityIndex!==null;if(!hasAction(_edit?'edit':'add','activities')){alert('ليس لديك صلاحية هذه العملية.');return}const t=editingActivityType;if(t==='help'){const fc=document.getElementById('a-family').value,appealId=document.getElementById('a-appeal').value,type=document.getElementById('a-help-type').value,date=document.getElementById('a-help-date').value||todayStr(),amount=Number(document.getElementById('a-help-amount').value||0),details=document.getElementById('a-help-details').value.trim();if(!fc){alert('اختر العائلة المستفيدة');return}if(!details){alert('أدخل تفاصيل المساعدة');return}const f=families.find(x=>String(x.c)===String(fc));const item={id:editingActivityIndex!==null?helps[editingActivityIndex].id:Date.now(),familyCode:Number(fc),familyName:f?.head||f?.n||'',appealId:appealId?Number(appealId):null,type,amount,date,details,attachments:helpAttachments,recordedAt:editingActivityIndex!==null?(helps[editingActivityIndex].recordedAt||null):new Date().toISOString()};if(editingActivityIndex!==null)helps[editingActivityIndex]=item;else helps.unshift(item);localStorage.setItem('warith_help',JSON.stringify(helps));}else if(t==='program'){const name=document.getElementById('a-program-name').value.trim(),date=document.getElementById('a-program-date').value||todayStr(),status=document.getElementById('a-program-status').value,details=document.getElementById('a-program-details').value.trim();if(!name){alert('أدخل اسم البرنامج');return}if(!programSelectedFamilies.length){if(!confirm('لم يتم تحديد أي عائلة. هل تريد حفظ البرنامج بدون عوائل؟'))return}const previous=editingActivityIndex!==null?programs[editingActivityIndex]:null;const item={...(previous||{}),id:previous?previous.id:Date.now(),name,date,status,details,families:programSelectedFamilies.map(v=>({familyCode:Number(v.familyCode),received:!!v.received}))};
-const programIsTerminal=status==='مكتمل'||status==='مغلق';
-const previousProgramWasTerminal=previous&&(previous.status==='مكتمل'||previous.status==='مغلق');
-if(programIsTerminal&&!previousProgramWasTerminal)item.newsAt=new Date().toISOString();
-else if(programIsTerminal)item.newsAt=previous?.newsAt||null;
-else item.newsAt=null;if(editingActivityIndex!==null)programs[editingActivityIndex]=item;else programs.unshift(item);item.updatedAt=new Date().toISOString();localStorage.setItem('warith_programs',JSON.stringify(programs));const cloudIndex=programs.findIndex(v=>String(v.id)===String(item.id));const cloudSaved=await persistProgramRecipientsToCloud(cloudIndex);if(!cloudSaved){const wasEdit=editingActivityIndex!==null;editingActivityIndex=null;showScreen('activities');switchActivityTab(t);renderActivities();alert('تم حفظ التعديل محلياً، لكن لم نتمكن من تأكيد حفظه في السحابة. سيبقى السجل محفوظاً محلياً وتُعاد محاولة المزامنة تلقائياً؛ تحقق من الاتصال ثم افتح البرنامج واضغط حفظ مرة أخرى.');return}}else{const amount=Number(document.getElementById('a-expense-amount').value||0),details=document.getElementById('a-expense-details').value.trim(),category=document.getElementById('a-expense-category').value,date=document.getElementById('a-expense-date').value||todayStr();if(!amount){alert('أدخل مبلغ المصروف');return}if(!details){alert('أدخل تفاصيل المصروف');return}const item={id:editingActivityIndex!==null?expenses[editingActivityIndex].id:Date.now(),amount,details,category,date,attachments:expenseAttachments};if(editingActivityIndex!==null)expenses[editingActivityIndex]=item;else expenses.unshift(item);localStorage.setItem('warith_expenses',JSON.stringify(expenses));}const wasEdit=editingActivityIndex!==null;editingActivityIndex=null;alert(wasEdit?'تم التعديل بنجاح ✓':'تم الحفظ بنجاح ✓');showScreen('activities');switchActivityTab(t);}
+async function warithSaveRecordConfirmed(entity,item){
+  const cfg=warithSyncCfg(entity);
+  if(!cfg||!item||typeof item!=='object')throw new Error('نوع السجل أو بياناته غير صالحة');
+  const key=String(cfg.id(item)||'');
+  if(!key||key==='undefined'||key==='null')throw new Error('معرّف السجل غير صالح');
+  const sb=window.warithSupabase||await window.warithSupabaseReady;
+  if(!sb)throw new Error('خدمة Supabase غير متاحة');
+  window.warithSupabase=sb;
+  const session=await sb.auth.getSession();
+  if(!session?.data?.session?.user)throw new Error('انتهت جلسة الدخول؛ سجّل الدخول ثم أعد المحاولة');
+  if(!navigator.onLine)throw new Error('لا يوجد اتصال بالإنترنت؛ لم يتم اعتماد الحفظ');
+  item.updatedAt=new Date().toISOString();
+  const cloudItem=await warithStoragePrepareCloudRecord(entity,key,item);
+  const {error}=await sb.from('client_sync_records').upsert({
+    entity,record_key:key,data:cloudItem,updated_at:item.updatedAt,deleted:false
+  },{onConflict:'entity,record_key'});
+  if(error)throw error;
+  const {data:verified,error:verifyError}=await sb.from('client_sync_records')
+    .select('entity,record_key,data,deleted,updated_at')
+    .eq('entity',entity).eq('record_key',key).maybeSingle();
+  if(verifyError)throw verifyError;
+  if(!verified||verified.deleted||String(verified.entity)!==entity||String(verified.record_key)!==key||!verified.data||String(verified.data.id)!==key)
+    throw new Error('لم يتم العثور على السجل نفسه بعد الحفظ السحابي');
+  for(const field of Object.keys(cloudItem)){
+    if(JSON.stringify(verified.data[field])!==JSON.stringify(cloudItem[field]))
+      throw new Error('تعذر مطابقة بيانات السجل المحفوظ ('+field+')');
+  }
+  if(warithSyncShadow[entity])warithSyncShadow[entity].set(key,verified.data);
+  if(warithSyncDeleted[entity])warithSyncDeleted[entity].delete(key);
+  return true;
+}
+async function saveActivity(){
+  if(window.warithActivitySaving)return;
+  const _edit=editingActivityIndex!==null;
+  if(!hasAction(_edit?'edit':'add','activities')){alert('ليس لديك صلاحية هذه العملية.');return}
+  const t=editingActivityType;
+  const arr=t==='help'?helps:t==='program'?programs:expenses;
+  const previous=_edit?arr[editingActivityIndex]:null;
+  if(_edit&&!previous){alert('تعذر العثور على السجل المراد تعديله. أعد فتح السجل وحاول مرة أخرى.');return}
+  let item,entity=t==='help'?'help':t==='program'?'programs':'expenses';
+  if(t==='help'){
+    const fc=document.getElementById('a-family').value,appealId=document.getElementById('a-appeal').value,type=document.getElementById('a-help-type').value,date=document.getElementById('a-help-date').value||todayStr(),amount=Number(document.getElementById('a-help-amount').value||0),details=document.getElementById('a-help-details').value.trim();
+    if(!fc){alert('اختر العائلة المستفيدة');return}
+    if(!details){alert('أدخل تفاصيل المساعدة');return}
+    const f=families.find(x=>String(x.c)===String(fc));
+    item={...(previous||{}),id:previous?previous.id:(crypto.randomUUID?.()||('help-'+Date.now()+'-'+Math.random().toString(36).slice(2))),familyCode:Number(fc),familyName:f?.head||f?.n||'',appealId:appealId?Number(appealId):null,type,amount,date,details,attachments:helpAttachments,recordedAt:previous?(previous.recordedAt||null):new Date().toISOString()};
+  }else if(t==='program'){
+    const name=document.getElementById('a-program-name').value.trim(),date=document.getElementById('a-program-date').value||todayStr(),status=document.getElementById('a-program-status').value,details=document.getElementById('a-program-details').value.trim();
+    if(!name){alert('أدخل اسم البرنامج');return}
+    if(!programSelectedFamilies.length&&!confirm('لم يتم تحديد أي عائلة. هل تريد حفظ البرنامج بدون عوائل؟'))return;
+    item={...(previous||{}),id:previous?previous.id:(crypto.randomUUID?.()||('program-'+Date.now()+'-'+Math.random().toString(36).slice(2))),name,date,status,details,families:programSelectedFamilies.map(v=>({familyCode:Number(v.familyCode),received:!!v.received}))};
+    const terminal=status==='مكتمل'||status==='مغلق',wasTerminal=previous&&(previous.status==='مكتمل'||previous.status==='مغلق');
+    if(terminal&&!wasTerminal)item.newsAt=new Date().toISOString();else if(terminal)item.newsAt=previous?.newsAt||null;else item.newsAt=null;
+  }else{
+    const amount=Number(document.getElementById('a-expense-amount').value||0),details=document.getElementById('a-expense-details').value.trim(),category=document.getElementById('a-expense-category').value,date=document.getElementById('a-expense-date').value||todayStr();
+    if(!amount){alert('أدخل مبلغ المصروف');return}
+    if(!details){alert('أدخل تفاصيل المصروف');return}
+    item={...(previous||{}),id:previous?previous.id:(crypto.randomUUID?.()||('expense-'+Date.now()+'-'+Math.random().toString(36).slice(2))),amount,details,category,date,attachments:expenseAttachments};
+  }
+  window.warithActivitySaving=true;
+  const btn=document.getElementById('activitySaveBtn');
+  const oldLabel=btn?.textContent;
+  if(btn){btn.disabled=true;btn.textContent='جارٍ التحقق من الحفظ…'}
+  try{
+    await warithSaveRecordConfirmed(entity,item);
+    if(_edit)arr[editingActivityIndex]=item;else arr.unshift(item);
+    const storageKey=entity==='help'?'warith_help':entity==='programs'?'warith_programs':'warith_expenses';
+    localStorage.setItem(storageKey,JSON.stringify(arr));
+    const wasEdit=_edit;
+    editingActivityIndex=null;
+    alert(wasEdit?'تم تعديل السجل والتحقق من حفظه في السحابة ✓':'تم حفظ السجل والتحقق من ظهوره في السحابة ✓');
+    showScreen('activities');switchActivityTab(t);
+  }catch(e){
+    console.error('Warith activity save failed:',entity,e);
+    alert('لم يتم اعتماد الحفظ. لم يتم عرض رسالة نجاح.\nالسبب: '+(e?.message||e));
+  }finally{
+    window.warithActivitySaving=false;
+    if(btn){btn.disabled=false;btn.textContent=oldLabel||'حفظ'}
+  }
+}
 function renderActivities(){renderHelps();renderPrograms();renderExpenses();}
 function renderHelps(){const q=(document.getElementById('helpQ')?.value||'').trim().toLowerCase();const all=sortRecords(helps.filter(x=>!isHiddenRecord(x)&&(x.familyName+' '+x.familyCode+' '+x.appealId+' '+x.type+' '+x.details).toLowerCase().includes(q)), 'date', ['familyName']);const a=activityExpanded.help?all:all.slice(0,5);const c=document.getElementById('helpMoreBtn');if(c)c.textContent=all.length>5?(activityExpanded.help?'عرض آخر 5':'عرض الكل'):'';const b=document.getElementById('helpList');if(!b)return;const rows=a.map((x,idx)=>{const i=helps.indexOf(x);return `<tr><td style="padding:4px 5px;text-align:center;border-bottom:1px solid #e5ece9;font-weight:900">${idx+1}</td><td style="padding:4px 5px;text-align:right;border-bottom:1px solid #e5ece9;font-weight:800">${escapeHtml(x.familyName||('عائلة #'+x.familyCode))}</td><td style="padding:4px 5px;text-align:center;border-bottom:1px solid #e5ece9">${x.appealId?'#'+escapeHtml(x.appealId):'—'}</td><td style="padding:4px 5px;text-align:right;border-bottom:1px solid #e5ece9">${escapeHtml(x.type||'—')}</td><td style="padding:4px 5px;text-align:center;border-bottom:1px solid #e5ece9;white-space:nowrap">${(Number(x.amount)||0).toLocaleString('en-US')} د.ع</td><td style="padding:4px 5px;text-align:center;border-bottom:1px solid #e5ece9;white-space:nowrap">${escapeHtml(x.date||'—')}</td><td style="padding:4px 5px;text-align:right;border-bottom:1px solid #e5ece9;min-width:0">${escapeHtml(x.details||'—')}<div class="member-actions" style="margin-top:5px;gap:4px;flex-wrap:wrap"><button class="action primary" style="flex:0 0 auto;padding:4px 6px;font-size:9px" onclick="openActivityForm(\'help\',${i})">✏️ تعديل</button><button class="action" style="flex:0 0 auto;padding:4px 6px;font-size:9px" onclick="hideRecord(\'helps\',${i},\'المساعدة\')">🚫 حجب</button><button class="action" style="flex:0 0 auto;padding:4px 6px;font-size:9px" onclick="deleteActivity(\'help\',${i})">🗑 حذف</button></div></td></tr>`}).join('');b.innerHTML=a.length?`<div style="overflow-x:auto;border:1px solid #e3ebe7;border-radius:12px;background:#fff"><table style="width:max-content;min-width:0;border-collapse:collapse;table-layout:auto;font-size:10px"><thead><tr style="background:#edf4f1;color:#174b40"><th style="padding:5px 5px;text-align:center">ت</th><th style="padding:5px 5px;text-align:right">العائلة</th><th style="padding:5px 5px;text-align:center">رقم المناشدة</th><th style="padding:5px 5px;text-align:right">نوع المساعدة</th><th style="padding:5px 5px;text-align:center">المبلغ</th><th style="padding:5px 5px;text-align:center">التاريخ</th><th style="padding:5px 5px;text-align:right">التفاصيل</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">لا توجد مساعدات بعد</div>';}
 function programExportName(x){return String(x?.name||'برنامج').trim().replace(/[\\/:*?"<>|]+/g,'_')||'برنامج';}
