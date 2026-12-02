@@ -2194,13 +2194,16 @@ function updateAppealDashboard(){
   const el=document.getElementById('openAppealsStat');
   if(el)el.textContent=appeals.filter(a=>a.status==='مفتوحة'||a.status==='قيد المتابعة').length;
 }
-function deleteAppeal(){if(!hasAction('delete','appeals')){alert('ليس لديك صلاحية حذف المناشدات.');return}
-  if(selectedAppealIndex===null||!appeals[selectedAppealIndex])return;
-  if(!confirm('حذف هذه المناشدة؟'))return;
-  appeals.splice(selectedAppealIndex,1);
-  localStorage.setItem('warith_appeals',JSON.stringify(appeals));
-  selectedAppealIndex=null;
-  showScreen('appeals');
+async function deleteAppeal(){
+  if(!hasAction('delete','appeals')){alert('ليس لديك صلاحية حذف المناشدات.');return}
+  const item=selectedAppealIndex===null?null:appeals[selectedAppealIndex];
+  if(!item)return;
+  if(!confirm('حذف هذه المناشدة نهائياً من جميع الأجهزة؟'))return;
+  try{
+    await warithSyncDeleteRecord('appeals',item.id);
+    const cfg=warithSyncCfg('appeals');appeals.splice(selectedAppealIndex,1);warithSyncLocalSet(cfg,appeals);
+    selectedAppealIndex=null;showScreen('appeals');
+  }catch(e){console.error('حذف المناشدة سحابياً فشل:',e);alert('لم يتم حذف المناشدة؛ تعذر تأكيد الحذف في السحابة.\\n'+(e?.message||e))}
 }
 
 function getFamily(){
@@ -4187,7 +4190,16 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(n) n.addEventListener('input',updateContactNameHint);
   updateContactNameHint();
 });
-function deleteDonor(i){if(!hasAction('delete','donations')){alert('ليس لديك صلاحية حذف المتبرعين.');return}if(!confirm('حذف هذا المتبرع؟'))return;const id=donors[i]?.id;donors.splice(i,1);localStorage.setItem('warith_donors',JSON.stringify(donors));renderDonors();}
+async function deleteDonor(i){
+  if(!hasAction('delete','donations')){alert('ليس لديك صلاحية حذف المتبرعين.');return}
+  const item=donors[i];if(!item)return;
+  if(!confirm('حذف هذا المتبرع نهائياً من جميع الأجهزة؟'))return;
+  try{
+    await warithSyncDeleteRecord('donors',item.id);
+    donors.splice(i,1);warithSyncLocalSet(warithSyncCfg('donors'),donors);renderDonors();
+    alert('تم حذف المتبرع من السحابة وجميع الأجهزة ✓');
+  }catch(e){console.error('حذف المتبرع سحابياً فشل:',e);alert('لم يتم حذف المتبرع؛ تعذر تأكيد الحذف في السحابة.\\n'+(e?.message||e))}
+}
 let donationTypeFilter='الكل';
 let donationSortKey='date';
 let donationSortDirection='desc';
@@ -5451,12 +5463,15 @@ function editInventoryMovement(i){if(!hasAction('edit','inventory')){alert('لي
   showScreen('add-inventory');
 }
 
-function deleteInventoryMovement(i){if(!hasAction('delete','inventory')){alert('ليس لديك صلاحية حذف حركات المخزن.');return}
-  if(!inventoryMovements[i])return;
-  if(!confirm('حذف هذه الحركة؟'))return;
-  inventoryMovements.splice(i,1);
-  localStorage.setItem('warith_inventory',JSON.stringify(inventoryMovements));
-  renderInventory();
+async function deleteInventoryMovement(i){
+  if(!hasAction('delete','inventory')){alert('ليس لديك صلاحية حذف حركات المخزن.');return}
+  const item=inventoryMovements[i];if(!item)return;
+  if(!confirm('حذف هذه الحركة نهائياً من جميع الأجهزة؟'))return;
+  try{
+    await warithSyncDeleteRecord('inventory',item.id);
+    inventoryMovements.splice(i,1);warithSyncLocalSet(warithSyncCfg('inventory'),inventoryMovements);renderInventory();
+    alert('تم حذف حركة المخزن من السحابة وجميع الأجهزة ✓');
+  }catch(e){console.error('حذف حركة المخزن سحابياً فشل:',e);alert('لم يتم حذف الحركة؛ تعذر تأكيد الحذف في السحابة.\\n'+(e?.message||e))}
 }
 
 let activityTab='help';
@@ -5876,7 +5891,17 @@ function expenseCategoryFromDetails(details){const d=String(details||'').toLower
 function effectiveExpenseCategory(x){const c=String(x?.category||'').trim();if(c==='إنشائية')return 'انشائية';if(c==='احتياطية')return 'مواد احتياطية';if(c==='مصروفات الجمعية'||!c){return expenseCategoryFromDetails(x?.details)}if(c==='مواد احتياطية')return 'مواد احتياطية';return c}
 function renderExpenses(){const q=(document.getElementById('expenseQ')?.value||'').trim().toLowerCase();const all=sortRecords(expenses.filter(x=>!isHiddenRecord(x)&&(x.details+' '+effectiveExpenseCategory(x)+' '+x.date).toLowerCase().includes(q)), 'date', ['details','category']);const a=activityExpanded.expense?all:all.slice(0,5);const visibleExpenses=expenses.filter(x=>!isHiddenRecord(x));const total=visibleExpenses.reduce((n,x)=>n+(Number(x.amount)||0),0);document.getElementById('expenseTotal').textContent=total.toLocaleString('en-US')+' د.ع';document.getElementById('expenseCountStat').textContent=visibleExpenses.length;const em=document.getElementById('expenseMoreBtn');if(em)em.textContent=all.length>5?(activityExpanded.expense?'عرض آخر 5':'عرض الكل'):'';const cats=['انشائية','مواد احتياطية','ايجار','نقل','صيانة','أخرى'];const stats={};cats.forEach(c=>stats[c]=0);visibleExpenses.forEach(x=>{const c=effectiveExpenseCategory(x);stats[cats.includes(c)?c:'أخرى']+=Number(x.amount)||0});const sb=document.getElementById('expenseStats');if(sb)sb.innerHTML=cats.map(c=>`<div class="category-box"><span>${c}</span><b>${stats[c].toLocaleString('en-US')} د.ع</b></div>`).join('');const b=document.getElementById('expenseList');if(!b)return;if(!a.length){b.innerHTML='<div class="empty">لا توجد مصروفات بعد</div>';return}const rows=a.map((x,idx)=>{const i=expenses.indexOf(x);return `<tr><td style="padding:10px 8px;text-align:center;border-top:1px solid #edf1ef;font-weight:900">${idx+1}</td><td style="padding:10px 8px;text-align:right;border-top:1px solid #edf1ef;font-weight:900;white-space:nowrap">${(Number(x.amount)||0).toLocaleString('en-US')} د.ع</td><td style="padding:10px 8px;text-align:right;border-top:1px solid #edf1ef">${escapeHtml(effectiveExpenseCategory(x))}</td><td style="padding:10px 8px;text-align:right;border-top:1px solid #edf1ef;white-space:nowrap">${escapeHtml(x.date||'—')}</td><td style="padding:10px 8px;text-align:right;border-top:1px solid #edf1ef;line-height:1.6;min-width:220px">${escapeHtml(x.details||'بدون تفاصيل')}</td><td style="padding:10px 8px;text-align:center;border-top:1px solid #edf1ef;white-space:nowrap"><button class="action primary" style="padding:7px 9px" onclick="openActivityForm('expense',${i})">✏️</button> <button class="action" style="padding:7px 9px" onclick="hideRecord('expenses',${i},'المصروف')">🚫</button> <button class="action" style="padding:7px 9px" onclick="deleteActivity('expense',${i})">🗑</button></td></tr>`}).join('');b.innerHTML=`<div class="card" style="padding:0;overflow:hidden"><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:760px;background:#fff"><thead><tr style="background:#f0f5f3"><th style="padding:10px 8px;text-align:center">ت</th><th style="padding:10px 8px;text-align:right">المبلغ</th><th style="padding:10px 8px;text-align:right">الصنف</th><th style="padding:10px 8px;text-align:right">التاريخ</th><th style="padding:10px 8px;text-align:right">التفاصيل</th><th style="padding:10px 8px;text-align:center">إجراءات</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;}
 
-function deleteActivity(type,i){if(!hasAction('delete','activities')){alert('ليس لديك صلاحية حذف النشاطات.');return}const arr=type==='help'?helps:type==='program'?programs:expenses;if(!arr[i])return;if(!confirm('حذف هذا السجل؟'))return;arr.splice(i,1);localStorage.setItem(type==='help'?'warith_help':type==='program'?'warith_programs':'warith_expenses',JSON.stringify(arr));renderActivities();}
+async function deleteActivity(type,i){
+  if(!hasAction('delete','activities')){alert('ليس لديك صلاحية حذف النشاطات.');return}
+  const entity=type==='help'?'help':type==='program'?'programs':'expenses';
+  const arr=warithSyncArray(entity),item=arr[i];if(!item)return;
+  if(!confirm('حذف هذا السجل نهائياً من جميع الأجهزة؟'))return;
+  try{
+    await warithSyncDeleteRecord(entity,item.id);
+    arr.splice(i,1);warithSyncLocalSet(warithSyncCfg(entity),arr);renderActivities();
+    alert('تم حذف السجل من السحابة وجميع الأجهزة ✓');
+  }catch(e){console.error('حذف النشاط سحابياً فشل:',e);alert('لم يتم حذف السجل؛ تعذر تأكيد الحذف في السحابة.\\n'+(e?.message||e))}
+}
 
 function isHiddenRecord(x){return !!(x&&x.hidden);}
 function hideFamilyByCode(code){
