@@ -1961,109 +1961,65 @@ function setAppealAttachmentPublic(i,checked){
   appealAttachments[i].showToVisitors=!!checked;
 }
 function removeAppealAttachment(i){appealAttachments.splice(i,1);renderAppealAttachments();}
-async function saveAppeal(){const _edit=editingAppealIndex!==null; if(!hasAction(_edit?'edit':'add','appeals')){alert('ليس لديك صلاحية هذه العملية.');return}
+async function saveAppeal(){
+  const _edit=editingAppealIndex!==null;
+  if(!hasAction(_edit?'edit':'add','appeals')){alert('ليس لديك صلاحية هذه العملية.');return}
   const date=document.getElementById('a-date').value||new Date().toISOString().slice(0,10);
   if(appealOwnerType==='registered'&&!document.getElementById('a-appeal-family').value){alert('اختر العائلة أولاً');return}
   if(appealOwnerType==='new'&&!document.getElementById('a-name').value.trim()){alert('أدخل اسم صاحب الحالة');return}
   if(!document.getElementById('a-amount').value){alert('أدخل المبلغ المطلوب');return}
-
-  let familyCode=null, ownerName='', ownerPhone='', ownerAddress='', newFamilyAdded=false;
+  let familyCode=null,ownerName='',ownerPhone='',ownerAddress='',familyCandidate=null;
   if(appealOwnerType==='registered'){
     familyCode=Number(document.getElementById('a-appeal-family').value);
     const f=families.find(x=>Number(x.c)===familyCode);
-    ownerName=f?.head||f?.n||''; ownerPhone=f?.phone||''; ownerAddress=f?.address||'';
+    ownerName=f?.head||f?.n||'';ownerPhone=f?.phone||'';ownerAddress=f?.address||'';
   }else{
     ownerName=document.getElementById('a-name').value.trim();
     ownerPhone=document.getElementById('a-phone').value.trim();
     ownerAddress=document.getElementById('a-address').value.trim();
     const ownerJob=document.getElementById('a-job').value.trim();
     const ownerMap=document.getElementById('a-map').value.trim();
-    const addFamilyCheckbox=document.getElementById('a-add-family');
-    const canAddFamily=appealOwnerType==='new' && document.getElementById('a-assessment').value==='مستحقة' && !!addFamilyCheckbox?.checked;
+    const canAddFamily=document.getElementById('a-assessment').value==='مستحقة'&&!!document.getElementById('a-add-family')?.checked;
     if(canAddFamily){
       familyCode=nextFamilyCode();
-      const f={
-        c:familyCode,n:'عائلة '+ownerName,head:ownerName,phone:ownerPhone,
+      familyCandidate={c:familyCode,n:'عائلة '+ownerName,head:ownerName,phone:ownerPhone,
         hasSalary:'غير محدد',salarySource:'',i:'',m:0,j:ownerJob||'غير محدد',s:'0 د.ع',
         h:'غير محدد',r:'غير محدد',st:'مفتوح',address:ownerAddress,
         landmark:document.getElementById('a-landmark').value.trim(),map:ownerMap,
-        createdAt:Date.now(),updatedAt:Date.now(),fromAppeal:true
-      };
-      families.unshift(f);
-      const data=JSON.stringify(families);
-      localStorage.setItem('warith_families_v2',data);
-      localStorage.setItem('warith_families',data);
-      newFamilyAdded=true;
+        createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),fromAppeal:true};
     }
   }
-
-  const now=Date.now();
-  const old=editingAppealIndex!==null?appeals[editingAppealIndex]:null;
+  const old=_edit?appeals[editingAppealIndex]:null;
+  if(_edit&&!old){alert('تعذر العثور على المناشدة المراد تعديلها.');return}
+  const now=new Date().toISOString();
   const item={
-    id:old?.id||nextAppealId(),
-    familyCode,
-    ownerType:appealOwnerType,
+    ...(old||{}),id:old?.id||nextAppealId(),familyCode,ownerType:appealOwnerType,
     ownerName,ownerPhone,ownerAddress,
     ownerJob:appealOwnerType==='new'?document.getElementById('a-job').value.trim():'',
-    ownerMap:(document.getElementById('a-map')?.value||'').trim() || (familyCode!=null?String(families.find(x=>Number(x.c)===Number(familyCode))?.map||'').trim():''),
+    ownerMap:(document.getElementById('a-map')?.value||'').trim()||(familyCode!=null?String(familyCandidate?.map||families.find(x=>Number(x.c)===Number(familyCode))?.map||'').trim():''),
     ownerLandmark:appealOwnerType==='new'?document.getElementById('a-landmark').value.trim():'',
-    type:appealType,
-    amount:Number(document.getElementById('a-amount').value||0),
-    assessment:document.getElementById('a-assessment').value,
-    priority:document.getElementById('a-priority').value,
-    status:document.getElementById('a-status').value,date,
-    notes:document.getElementById('a-notes').value.trim(),
-    attachments:appealAttachments,
-    createdAt:old?.createdAt||now,
-    updatedAt:new Date(now).toISOString()
+    type:appealType,amount:Number(document.getElementById('a-amount').value||0),
+    assessment:document.getElementById('a-assessment').value,priority:document.getElementById('a-priority').value,
+    status:document.getElementById('a-status').value,date,notes:document.getElementById('a-notes').value.trim(),
+    attachments:appealAttachments,createdAt:old?.createdAt||now,updatedAt:now
   };
-  if(item.status==='مكتملة'&&old?.status!=='مكتملة')item.completedAt=new Date().toISOString();
+  if(item.status==='مكتملة'&&old?.status!=='مكتملة')item.completedAt=now;
   else if(item.status==='مكتملة'&&old?.completedAt)item.completedAt=old.completedAt;
-  if(editingAppealIndex!==null)appeals[editingAppealIndex]=item;else appeals.unshift(item);
-  localStorage.setItem('warith_appeals',JSON.stringify(appeals));
-  // ثبّت المناشدة في السحابة قبل تأكيد الحفظ، حتى تنعكس في لوحة العرض العامة.
+  const btn=document.querySelector('#add-appeal button.action.primary'),oldLabel=btn?.textContent;
+  if(btn){btn.disabled=true;btn.textContent='جارٍ التحقق من الحفظ…'}
   try{
-    const sb=window.warithSupabase||await window.warithSupabaseReady;
-    if(!sb)throw new Error('Supabase غير متاح');
-    window.warithSupabase=sb;
-    let sessionResult=await sb.auth.getSession();
-    if(!sessionResult?.data?.session?.user)sessionResult=await sb.auth.refreshSession();
-    if(!sessionResult?.data?.session?.user)throw new Error('جلسة Supabase غير صالحة أو منتهية');
-    if(newFamilyAdded){
-      const family=families.find(x=>Number(x.c)===Number(familyCode));
-      if(family){
-        const familyKey=String(family.c);
-        const {error:familyError}=await sb.from('client_sync_records').upsert({
-          entity:'families',record_key:familyKey,data:family,
-          updated_at:family.updatedAt?new Date(family.updatedAt).toISOString():new Date().toISOString(),deleted:false
-        },{onConflict:'entity,record_key'});
-        if(familyError)throw familyError;
-        if(warithSyncShadow.families)warithSyncShadow.families.set(familyKey,{...family});
-        if(warithSyncDeleted.families)warithSyncDeleted.families.delete(familyKey);
-      }
-    }
-    const appealKey=String(item.id||'');
-    if(!appealKey)throw new Error('مفتاح المناشدة غير صالح');
-    const {error:appealError}=await sb.from('client_sync_records').upsert({
-      entity:'appeals',record_key:appealKey,data:item,
-      updated_at:(()=>{const v=item.updatedAt;const d=typeof v==='number'||/^\d{10,13}$/.test(String(v||''))?new Date(Number(v)):new Date(v||Date.now());return Number.isNaN(d.getTime())?new Date().toISOString():d.toISOString()})(),deleted:false
-    },{onConflict:'entity,record_key'});
-    if(appealError)throw appealError;
-    if(warithSyncShadow.appeals)warithSyncShadow.appeals.set(appealKey,{...item});
-    if(warithSyncDeleted.appeals)warithSyncDeleted.appeals.delete(appealKey);
+    if(familyCandidate)await warithCommitRecord('families',familyCandidate);
+    await warithCommitRecord('appeals',item);
+    notifyAppealSaved(item,_edit,old?.status);
+    renderAppeals();updateAppealDashboard();renderHomeDashboard();
+    alert(_edit?'تم تعديل المناشدة والتحقق من حفظها في السحابة ✓':(familyCandidate?'تم حفظ المناشدة وإضافة الحالة إلى سجل العوائل ✓':'تم حفظ المناشدة والتحقق من ظهورها في السحابة ✓'));
+    editingAppealIndex=null;showScreen('appeals');
   }catch(e){
-    console.error('حفظ المناشدة في السحابة فشل:',e);
-    alert('تم الاحتفاظ بالتعديل على هذا الجهاز، لكن تعذر تأكيد حفظه في السحابة.\\n'+(e?.message||e)+'\\nلا تعتبر المناشدة متزامنة إلى أن تتأكد من ظهورها على جهاز آخر.');
-    return;
-  }
-  notifyAppealSaved(item,editingAppealIndex!==null,old?.status);
-  renderAppeals();
-  updateAppealDashboard();
-  renderHomeDashboard();
-  alert(editingAppealIndex!==null?'تم تعديل المناشدة بنجاح ✓':(newFamilyAdded?'تم حفظ المناشدة وإضافة الحالة إلى سجل العوائل ✓':'تم حفظ المناشدة بنجاح ✓'));
-  editingAppealIndex=null;
-  showScreen('appeals');
+    console.error('Warith appeal save failed:',e);
+    alert((familyCandidate&&families.some(x=>String(x.c)===String(familyCode))?'تم حفظ العائلة المرتبطة، لكن لم يكتمل تأكيد حفظ المناشدة. ':'لم يتم اعتماد حفظ المناشدة. ')+'\\n'+(e?.message||e));
+  }finally{if(btn){btn.disabled=false;btn.textContent=oldLabel||'حفظ'}}
 }
+
 function appealStatusClass(s){
   return s==='مفتوحة'?'appeal-status-open':s==='قيد المتابعة'?'appeal-status-follow':s==='مكتملة'?'appeal-status-done':'appeal-status-closed';
 }
