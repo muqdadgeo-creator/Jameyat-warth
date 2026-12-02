@@ -3988,10 +3988,38 @@ function resetMemberForm(){editingMemberIndex=null;['m-name','m-birth','m-job','
 
 function editMember(i){if(!hasAction('edit','families')){alert('ليس لديك صلاحية تعديل أفراد العائلة.');return}const x=getFamily();if(!x||!x.membersList?.[i])return;const m=x.membersList[i];editingMemberIndex=i;document.getElementById('m-name').value=m.name||'';document.getElementById('m-relation').value=m.relation||'';document.getElementById('m-gender').value=m.gender||'';document.getElementById('m-birth').value=m.birth||'';document.getElementById('m-study').value=m.study||'';const ms=document.getElementById('m-student');if(ms)ms.checked=!!(m.student===true||m.student==='نعم'||m.study==='طالب');document.getElementById('m-job').value=m.job||'';document.getElementById('m-income').value=m.income||'';document.getElementById('m-notes').value=m.notes||'';document.getElementById('member-form-title').textContent='تعديل الفرد';document.getElementById('member-save-btn').textContent='حفظ التعديل';showScreen('add-member');}
 
-function saveMember(){const _edit=editingMemberIndex!==null; if(!hasAction(_edit?'edit':'add','families')){alert('ليس لديك صلاحية هذه العملية.');return}const x=getFamily();if(!x)return;const name=document.getElementById('m-name').value.trim();const relation=document.getElementById('m-relation').value;const gender=document.getElementById('m-gender').value;const birth=document.getElementById('m-birth').value;const study=document.getElementById('m-study').value;const student=!!document.getElementById('m-student')?.checked;const job=document.getElementById('m-job').value.trim();const income=document.getElementById('m-income').value.trim();const notes=document.getElementById('m-notes').value.trim();if(!name||!relation){alert('يرجى إدخال اسم الفرد وصلة القرابة');return}if(!x.membersList)x.membersList=[];const member={name,relation,gender,birth,study,student,job,income,notes};const isEdit=editingMemberIndex!==null&&x.membersList[editingMemberIndex];if(isEdit){x.membersList[editingMemberIndex]=member;}else{x.membersList.push(member);}x.m=x.membersList.length;try{const data=JSON.stringify(families);localStorage.setItem('warith_families_v2',data);localStorage.setItem('warith_families',data);const check=JSON.parse(localStorage.getItem('warith_families_v2')||'[]');const saved=check.find(f=>Number(f.c)===Number(x.c));if(!saved||!Array.isArray(saved.membersList)||saved.membersList.length!==x.membersList.length)throw new Error('verify');}catch(e){if(isEdit){x.membersList[editingMemberIndex]=isEdit;}else{x.membersList.pop();}x.m=x.membersList.length;alert('تعذر حفظ التعديل على هذا المتصفح.');return}alert(isEdit?'تم تعديل الفرد بنجاح ✓':'تم حفظ الفرد بنجاح ✓');editingMemberIndex=null;showScreen('family-members');}
+async function saveMember(){
+  const _edit=editingMemberIndex!==null;
+  if(!hasAction(_edit?'edit':'add','families')){alert('ليس لديك صلاحية هذه العملية.');return}
+  const x=getFamily();if(!x)return;
+  const name=document.getElementById('m-name').value.trim(),relation=document.getElementById('m-relation').value;
+  const gender=document.getElementById('m-gender').value,birth=document.getElementById('m-birth').value;
+  const study=document.getElementById('m-study').value,student=!!document.getElementById('m-student')?.checked;
+  const job=document.getElementById('m-job').value.trim(),income=document.getElementById('m-income').value.trim();
+  const notes=document.getElementById('m-notes').value.trim();
+  if(!name||!relation){alert('يرجى إدخال اسم الفرد وصلة القرابة');return}
+  const members=Array.isArray(x.membersList)?x.membersList.slice():[];
+  const previous=_edit?members[editingMemberIndex]:null;
+  if(_edit&&!previous){alert('تعذر العثور على الفرد المراد تعديله.');return}
+  const member={...(previous||{}),name,relation,gender,birth,study,student,job,income,notes};
+  if(_edit)members[editingMemberIndex]=member;else members.push(member);
+  const payload={...x,membersList:members,m:members.length,updatedAt:new Date().toISOString()};
+  try{
+    await warithCommitRecord('families',payload);
+    editingMemberIndex=null;alert(_edit?'تم تعديل الفرد والتحقق من حفظه سحابياً ✓':'تم حفظ الفرد والتحقق من حفظه سحابياً ✓');
+    showScreen('family-members');
+  }catch(e){console.error('Warith family member save failed:',e);alert('لم يتم اعتماد حفظ الفرد.\\n'+(e?.message||e))}
+}
 
-function deleteMember(i){if(!hasAction('delete','families')){alert('ليس لديك صلاحية حذف أفراد العائلة.');return}const x=getFamily();if(!x||!x.membersList?.[i])return;if(!confirm('حذف هذا الفرد؟'))return;x.membersList.splice(i,1);x.m=x.membersList.length;localStorage.setItem('warith_families_v2',JSON.stringify(families));localStorage.setItem('warith_families',JSON.stringify(families));renderMembers();}
-
+async function deleteMember(i){
+  if(!hasAction('delete','families')){alert('ليس لديك صلاحية حذف أفراد العائلة.');return}
+  const x=getFamily();if(!x||!x.membersList?.[i])return;
+  if(!confirm('حذف هذا الفرد؟'))return;
+  const members=x.membersList.slice();members.splice(i,1);
+  const payload={...x,membersList:members,m:members.length,updatedAt:new Date().toISOString()};
+  try{await warithCommitRecord('families',payload);renderMembers();alert('تم حذف الفرد وتأكيد تحديث العائلة سحابياً ✓')}
+  catch(e){console.error('Warith family member delete failed:',e);alert('لم يتم حذف الفرد؛ تعذر تأكيد تحديث العائلة في السحابة.\\n'+(e?.message||e))}
+}
 
 function toggleSalarySource(){
 const yes=document.getElementById('f-has-salary').value==='نعم';
@@ -5904,90 +5932,36 @@ async function deleteActivity(type,i){
 }
 
 function isHiddenRecord(x){return !!(x&&x.hidden);}
-function hideFamilyByCode(code){
+async function hideFamilyByCode(code){
   const index=families.findIndex(f=>Number(f.c)===Number(code));
-  if(index<0||!families[index]){alert('لم يتم العثور على العائلة.');return;}
-  const x=families[index];
-  const reason=prompt('اكتب سبب حجب العائلة:',x.hiddenReason||'');
-  if(reason===null)return;
-  const clean=String(reason).trim();
-  if(!clean){alert('سبب الحجب مطلوب.');return;}
-  if(!confirm('سيتم إخفاء هذه العائلة من القوائم والتقارير والحسابات، مع بقائها ضمن تقرير المحجوبات. هل تريد المتابعة؟'))return;
-  x.hidden=true;
-  x.hiddenAt=new Date().toISOString();
-  x.hiddenBy='المستخدم الحالي';
-  x.hiddenReason=clean;
-  const data=JSON.stringify(families);
-  localStorage.setItem('warith_families_v2',data);
-  localStorage.setItem('warith_families',data);
-  renderFamilies();
-  renderActiveReport();
+  if(index<0){alert('لم يتم العثور على العائلة.');return}
+  return hideRecord('families',index,'العائلة');
 }
 async function persistHiddenRecordToCloud(entity,item){
-  try{
-    const sb=window.warithSupabase;
-    const cfg=warithSyncCfg(entity);
-    if(!sb||!cfg||!item)throw new Error('مزامنة السحابة غير مهيأة');
-    const sessionResult=await sb.auth.getSession();
-    if(!sessionResult?.data?.session?.user)throw new Error('لا توجد جلسة Supabase صالحة');
-    const key=cfg.id(item);
-    if(!key||key==='undefined'||key==='null')throw new Error('مفتاح السجل غير صالح');
-    const hiddenItem={...item,hidden:true};
-    const rawTs=hiddenItem.updatedAt||hiddenItem.updated_at;
-    const parsedTs=typeof rawTs==='number'?new Date(rawTs):new Date(String(rawTs||''));
-    const ts=Number.isNaN(parsedTs.getTime())?new Date().toISOString():parsedTs.toISOString();
-    hiddenItem.updatedAt=ts;
-    const {data,error}=await sb.from('client_sync_records').upsert(
-      {entity,record_key:key,data:hiddenItem,updated_at:ts,deleted:false},
-      {onConflict:'entity,record_key'}
-    ).select('entity,record_key,data,updated_at,deleted').single();
-    if(error)throw error;
-    if(!data?.data?.hidden)throw new Error('تم الحفظ لكن حالة الحجب لم تثبت في السحابة');
-    item.hidden=true;
-    item.updatedAt=ts;
-    if(warithSyncShadow[entity])warithSyncShadow[entity].set(key,{...hiddenItem});
-    if(warithSyncDeleted[entity])warithSyncDeleted[entity].delete(key);
-    return true;
-  }catch(e){
-    console.error('حفظ الحجب سحابياً فشل:',e);
-    alert('تم الحجب محلياً، لكن تعذر تثبيته على السحابة. سيتم إعادة المحاولة عند الاتصال.\n'+(e?.message||e));
-    return false;
-  }
+  return warithSaveRecordConfirmed(entity,item);
 }
+
 async function hideRecord(collectionName,index,label){
   const collections={families,donors,donations,appeals,helps,programs,expenses,inventoryMovements};
-  const arr=collections[collectionName];
-  if(!Array.isArray(arr)||!arr[index]) return;
-  const x=arr[index];
-  const reason=prompt('اكتب سبب الحجب:',x.hiddenReason||'');
-  if(reason===null)return;
-  const clean=String(reason).trim();
-  if(!clean){alert('سبب الحجب مطلوب.');return;}
-  if(!confirm('سيختفي هذا السجل من القوائم والحسابات، لكنه سيبقى محفوظاً ضمن تقرير المحجوبات. هل تريد المتابعة؟'))return;
-  const ts=new Date().toISOString();
-  x.hidden=true;x.hiddenAt=ts;x.hiddenBy='المستخدم الحالي';x.hiddenReason=clean;x.updatedAt=ts;
-  const keys={families:'warith_families_v2',donors:'warith_donors',donations:'warith_donations',appeals:'warith_appeals',helps:'warith_help',programs:'warith_programs',expenses:'warith_expenses',inventoryMovements:'warith_inventory'};
-  const entities={families:'families',donors:'donors',donations:'donations',appeals:'appeals',helps:'help',programs:'programs',expenses:'expenses',inventoryMovements:'inventory'};
-  const key=keys[collectionName];
-  if(key)localStorage.setItem(key,JSON.stringify(arr));
-  if(collectionName==='families')localStorage.setItem('warith_families',JSON.stringify(arr));
-  const entity=entities[collectionName];
-  const cloudOk=entity?await persistHiddenRecordToCloud(entity,x):true;
-  refreshAllViews();
-  return cloudOk;
+  const arr=collections[collectionName];if(!Array.isArray(arr)||!arr[index])return false;
+  const entity={families:'families',donors:'donors',donations:'donations',appeals:'appeals',helps:'help',programs:'programs',expenses:'expenses',inventoryMovements:'inventory'}[collectionName];
+  if(!entity){alert('نوع السجل غير مدعوم للحجب.');return false}
+  const current=arr[index],reason=prompt('اكتب سبب الحجب:',current.hiddenReason||'');
+  if(reason===null)return false;
+  const clean=String(reason).trim();if(!clean){alert('سبب الحجب مطلوب.');return false}
+  if(!confirm('سيختفي هذا السجل من القوائم والحسابات، لكنه سيبقى محفوظاً ضمن تقرير المحجوبات. هل تريد المتابعة؟'))return false;
+  const next={...current,hidden:true,hiddenAt:new Date().toISOString(),hiddenBy:'المستخدم الحالي',hiddenReason:clean,updatedAt:new Date().toISOString()};
+  try{await warithCommitRecord(entity,next);refreshAllViews();return true}
+  catch(e){console.error('Warith hide failed:',e);alert('لم يتم اعتماد الحجب؛ تعذر تأكيد حفظه في السحابة.\\n'+(e?.message||e));return false}
 }
 async function unhideRecord(collectionName,index){
   const collections={families,donors,donations,appeals,helps,programs,expenses,inventoryMovements};
-  const arr=collections[collectionName]; if(!Array.isArray(arr)||!arr[index])return;
-  const x=arr[index],ts=new Date().toISOString();
-  x.hidden=false;x.unhiddenAt=ts;x.updatedAt=ts;
-  const keys={families:'warith_families_v2',donors:'warith_donors',donations:'warith_donations',appeals:'warith_appeals',helps:'warith_help',programs:'warith_programs',expenses:'warith_expenses',inventoryMovements:'warith_inventory'};
-  const entities={families:'families',donors:'donors',donations:'donations',appeals:'appeals',helps:'help',programs:'programs',expenses:'expenses',inventoryMovements:'inventory'};
-  const key=keys[collectionName];if(key)localStorage.setItem(key,JSON.stringify(arr));
-  if(collectionName==='families')localStorage.setItem('warith_families',JSON.stringify(arr));
-  const entity=entities[collectionName];
-  if(entity)await persistHiddenRecordToCloud(entity,x);
-  refreshAllViews();
+  const arr=collections[collectionName];if(!Array.isArray(arr)||!arr[index])return false;
+  const entity={families:'families',donors:'donors',donations:'donations',appeals:'appeals',helps:'help',programs:'programs',expenses:'expenses',inventoryMovements:'inventory'}[collectionName];
+  if(!entity){alert('نوع السجل غير مدعوم لإلغاء الحجب.');return false}
+  const current=arr[index],next={...current,hidden:false,unhiddenAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+  try{await warithCommitRecord(entity,next);refreshAllViews();alert('تم إلغاء الحجب والتحقق من حفظ التعديل سحابياً ✓');return true}
+  catch(e){console.error('Warith unhide failed:',e);alert('لم يتم إلغاء الحجب؛ تعذر تأكيد التعديل في السحابة.\\n'+(e?.message||e));return false}
 }
 
 async function deleteHiddenRecord(collectionName,index){
