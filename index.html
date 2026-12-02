@@ -4822,90 +4822,41 @@ async function saveDonation(){
   if(window.warithDonationSaving)return;
   const _edit=editingDonationIndex!==null;
   if(!hasAction(_edit?'edit':'add','donations')){alert('ليس لديك صلاحية هذه العملية.');return}
-  const donorId=document.getElementById('dn-donor').value;
-  const type=document.getElementById('dn-type').value;
+  const donorId=document.getElementById('dn-donor').value,type=document.getElementById('dn-type').value;
   const date=document.getElementById('dn-date').value||new Date().toISOString().slice(0,10);
   if(!donorId){alert('اختر المتبرع أولاً');return}
   if(type==='مالي'&&!document.getElementById('dn-amount').value){alert('أدخل مبلغ التبرع');return}
   if(type!=='مالي'&&!document.getElementById('dn-item').value.trim()){alert('أدخل اسم الجهاز أو المادة');return}
-  window.warithDonationSaving=true;
-  try{
+  const previous=_edit?donations[editingDonationIndex]:null;
+  if(_edit&&!previous){alert('تعذر العثور على التبرع المراد تعديله.');return}
   const donor=donors.find(d=>String(d.id)===String(donorId));
   const beneficiaryCode=document.getElementById('dn-beneficiary')?.value||'';
   const beneficiary=beneficiaryCode?families.find(f=>String(f.c)===String(beneficiaryCode)):null;
   const appealId=type==='مالي'?(document.getElementById('dn-appeal')?.value||''):'';
-  const item={
-    id:_edit?donations[editingDonationIndex].id:createNewDonationId(),
-    donorId:Number(donorId),donorName:donor?.name||'',
-    appealId:appealId?Number(appealId):null,type,date,
-    amount:type==='مالي'?Number(document.getElementById('dn-amount').value):0,
-    paid:type==='مالي'?document.getElementById('dn-paid').value:'',
-    payment:type==='مالي'?document.getElementById('dn-payment').value:'',
-    allocation:type==='مالي'?document.getElementById('dn-allocation').value:'',
-    familyCode:beneficiary?Number(beneficiary.c):null,
-    familyName:beneficiary?(beneficiary.n||('عائلة '+(beneficiary.head||''))):'',
-    item:type!=='مالي'?document.getElementById('dn-item').value.trim():'',
-    qty:type!=='مالي'?Number(document.getElementById('dn-qty').value||1):0,
-    status:type==='جهاز'?document.getElementById('dn-status').value:'',
-    received:type!=='مالي'?(document.getElementById('dn-received')?.value||'لا'):'',
-    receipt:document.getElementById('dn-receipt').value.trim(),
-    notes:document.getElementById('dn-notes').value.trim(),
-    attachments:donationAttachments
-  };
-  if(editingDonationIndex!==null)donations[editingDonationIndex]=item;else donations.unshift(item);
-  item.updatedAt=new Date().toISOString();
-  localStorage.setItem('warith_donations',JSON.stringify(donations));
+  const item={...(previous||{}),id:_edit?previous.id:createNewDonationId(),donorId:Number(donorId),donorName:donor?.name||'',
+    appealId:appealId?Number(appealId):null,type,date,amount:type==='مالي'?Number(document.getElementById('dn-amount').value):0,
+    paid:type==='مالي'?document.getElementById('dn-paid').value:'',payment:type==='مالي'?document.getElementById('dn-payment').value:'',
+    allocation:type==='مالي'?document.getElementById('dn-allocation').value:'',familyCode:beneficiary?Number(beneficiary.c):null,
+    familyName:beneficiary?(beneficiary.n||('عائلة '+(beneficiary.head||''))):'',item:type!=='مالي'?document.getElementById('dn-item').value.trim():'',
+    qty:type!=='مالي'?Number(document.getElementById('dn-qty').value||1):0,status:type==='جهاز'?document.getElementById('dn-status').value:'',
+    received:type!=='مالي'?(document.getElementById('dn-received')?.value||'لا'):'',receipt:document.getElementById('dn-receipt').value.trim(),
+    notes:document.getElementById('dn-notes').value.trim(),attachments:donationAttachments};
+  window.warithDonationSaving=true;
+  const btn=document.querySelector('#add-donation button.action.primary'),oldLabel=btn?.textContent;
+  if(btn){btn.disabled=true;btn.textContent='جارٍ التحقق من الحفظ…'}
   try{
-    const sb=window.warithSupabase||await window.warithSupabaseReady;
-    if(!sb)throw new Error('Supabase غير متاح');
-    window.warithSupabase=sb;
-    let sessionResult=await sb.auth.getSession();
-    if(!sessionResult?.data?.session?.user){
-      sessionResult=await sb.auth.refreshSession();
-    }
-    if(!sessionResult?.data?.session?.user)throw new Error('جلسة Supabase غير صالحة أو منتهية');
-    const key=String(item.id||'');
-    if(!key)throw new Error('مفتاح التبرع غير صالح');
-    // Upload attachment binaries to Supabase Storage before saving the donation row.
-    // Keep the full data URLs only in the local copy; store storagePath references in the cloud record.
-    const cloudItem=await warithStoragePrepareCloudRecord('donations',key,item);
-    const {error}=await sb.from('client_sync_records').upsert({
-      entity:'donations',
-      record_key:key,
-      data:cloudItem,
-      updated_at:(()=>{const v=item.updatedAt;const d=typeof v==='number'||/^\d{10,13}$/.test(String(v||''))?new Date(Number(v)):new Date(v||Date.now());return Number.isNaN(d.getTime())?new Date().toISOString():d.toISOString()})(), 
-      deleted:false
-    },{onConflict:'entity,record_key'});
-    if(error)throw error;
-    // Do not report success until the exact saved row is readable back from the cloud.
-    const {data:verified,error:verifyError}=await sb.from('client_sync_records')
-      .select('record_key,data,deleted').eq('entity','donations').eq('record_key',key).maybeSingle();
-    if(verifyError)throw verifyError;
-    if(!verified||verified.deleted||!verified.data||String(verified.data.id)!==key)
-      throw new Error('لم يتم العثور على سجل التبرع بعد الحفظ السحابي؛ لم يتم تأكيد ظهوره في السجل');
-    if(warithSyncShadow.donations)warithSyncShadow.donations.set(key,verified.data);
-    if(warithSyncDeleted.donations)warithSyncDeleted.donations.delete(key);
-    // The direct, verified upsert already persisted this exact snapshot; cancel its queued duplicate push.
-    if(warithSyncPending)warithSyncPending.delete('donations');
-    if(warithSyncTimers?.donations){clearTimeout(warithSyncTimers.donations);delete warithSyncTimers.donations;}
+    await warithCommitRecord('donations',item);
+    notifyDonationSaved(item,_edit);renderDonors();
+    alert(_edit?'تم تعديل التبرع والتحقق من حفظه في السحابة ✓':'تم حفظ التبرع والتحقق من ظهوره في السحابة ✓');
+    editingDonationIndex=null;window.warithSkipDonationDefaultTabOnce=true;showScreen('donations');await switchDonationTab('records');
   }catch(e){
-    console.error('حفظ التبرع سحابياً فشل:',e);
-    alert('تم حفظ التعديل على هذا الجهاز، لكن تعذر تأكيد حفظه في السحابة.\n'+(e?.message||e)+'\nلا تغلق الصفحة قبل التأكد من المزامنة.');
-    return;
-  }
-  notifyDonationSaved(item,editingDonationIndex!==null);
-  renderDonors();
-  alert(editingDonationIndex!==null?'تم تعديل التبرع وتوحيد الاسم ✓':'تم حفظ التبرع بنجاح ✓');
-  editingDonationIndex=null;
-  // Avoid launching the default donors refresh in parallel with the records refresh.
-  window.warithSkipDonationDefaultTabOnce=true;
-  showScreen('donations');
-  await switchDonationTab('records');
+    console.error('Warith donation save failed:',e);
+    alert('لم يتم اعتماد حفظ التبرع. لم يتم عرض رسالة نجاح.\\n'+(e?.message||e));
   }finally{
     window.warithDonationSaving=false;
+    if(btn){btn.disabled=false;btn.textContent=oldLabel||'حفظ'}
   }
 }
-
 function editDonation(i){
   if(!hasAction('edit','donations')){alert('ليس لديك صلاحية تعديل التبرعات.');return}
   const d=donations[i];if(!d)return;
@@ -5311,66 +5262,47 @@ function openInventoryProof(index){
   if(item?.proof&&(item.proof.data||item.proof.storagePath)) openFileViewer(item.proof);
 }
 
-async function saveInventoryMovement(){const _edit=editingInventoryIndex!==null; if(!hasAction(_edit?'edit':'add','inventory')){alert('ليس لديك صلاحية هذه العملية.');return}
-  const move=document.getElementById('inv-move-type')?.value||'وارد';
-  const type=document.getElementById('inv-item-type')?.value||'جهاز';
-  const name=(document.getElementById('inv-name')?.value||'').trim();
-  const qty=Number(document.getElementById('inv-qty')?.value||0);
+async function saveInventoryMovement(){
+  const _edit=editingInventoryIndex!==null;
+  if(!hasAction(_edit?'edit':'add','inventory')){alert('ليس لديك صلاحية هذه العملية.');return}
+  const move=document.getElementById('inv-move-type')?.value||'وارد',type=document.getElementById('inv-item-type')?.value||'جهاز';
+  const name=(document.getElementById('inv-name')?.value||'').trim(),qty=Number(document.getElementById('inv-qty')?.value||0);
   const date=document.getElementById('inv-date')?.value||new Date().toISOString().slice(0,10);
-  const mode=document.getElementById('inv-beneficiary-mode')?.value||'appeal';
-  const appealId=Number(document.getElementById('inv-appeal')?.value||0)||null;
+  const mode=document.getElementById('inv-beneficiary-mode')?.value||'appeal',appealId=Number(document.getElementById('inv-appeal')?.value||0)||null;
   const manualBeneficiary=(document.getElementById('inv-new-head')?.value||'').trim();
   const selectedFamilyCode=Number(document.getElementById('inv-family-code')?.value||0)||null;
   const selectedFamily=selectedFamilyCode?families.find(f=>Number(f.c)===selectedFamilyCode):null;
   const appeal=appealId?appeals.find(a=>String(a.id)===String(appealId)):null;
   const beneficiary=mode==='appeal'?(appeal?.ownerName||'').trim():(selectedFamily?(selectedFamily.head||selectedFamily.n||manualBeneficiary).trim():manualBeneficiary);
   const familyCode=mode==='appeal'?(Number(appeal?.familyCode||0)||null):(Number(selectedFamily?.c||0)||null);
-
   if(!name){alert('أدخل اسم الجهاز أو المادة');return}
   if(qty<=0){alert('أدخل عدد صحيح أكبر من صفر');return}
-  if(move==='صادر' && mode==='appeal' && !appealId){alert('اختر رقم المناشدة');return}
-  // في الإخراج بدون مناشدة، ربط العائلة واسم المستفيد اختياريان.
-
-  // لا نسمح بإخراج كمية أكبر من المتوفر، ونحسب المتوفر من سجل الحركات نفسه.
-  // عند تعديل حركة إخراج نستثني الحركة القديمة حتى لا تُحسب مرتين.
+  if(move==='صادر'&&mode==='appeal'&&!appealId){alert('اختر رقم المناشدة');return}
   if(move==='صادر'){
     const availableMap=inventoryAvailableQty(editingInventoryIndex!==null?editingInventoryIndex:-1);
-    const typeKey=type==='جهاز'?'جهاز':'مواد';
-    const statusKey=typeKey==='جهاز'?(document.getElementById('inv-status')?.value||'شغال'):'مواد';
-    const stockKey=typeKey+'\\u0000'+name+'\\u0000'+statusKey;
-    const available=Number(availableMap[stockKey]||0);
-    if(qty>available){
-      alert('الكمية المطلوبة للإخراج أكبر من المتوفر في المخزن.\\nالمتوفر حالياً: '+available);
-      return;
-    }
+    const typeKey=type==='جهاز'?'جهاز':'مواد',statusKey=typeKey==='جهاز'?(document.getElementById('inv-status')?.value||'شغال'):'مواد';
+    const stockKey=typeKey+'\\u0000'+name+'\\u0000'+statusKey,available=Number(availableMap[stockKey]||0);
+    if(qty>available){alert('الكمية المطلوبة للإخراج أكبر من المتوفر في المخزن.\\nالمتوفر حالياً: '+available);return}
   }
-
-  const item={
-    id:editingInventoryIndex!==null?inventoryMovements[editingInventoryIndex].id:Date.now(),
-    move,type,name,qty,
-    status:type==='جهاز'?(document.getElementById('inv-status')?.value||'شغال'):'',
-    date,
-    beneficiary,
-    beneficiaryMode:move==='صادر'?mode:'',
-    familyCode:move==='صادر'?familyCode:null,
-    appealId:move==='صادر'?appealId:null,
-    source:(document.getElementById('inv-source')?.value||'').trim(),
-    notes:(document.getElementById('inv-notes')?.value||'').trim(),
-    proof:move==='صادر'?await readInventoryProof():null
-  };
-
-  if(editingInventoryIndex!==null && !item.proof) item.proof=inventoryMovements[editingInventoryIndex].proof||null;
-
-  if(editingInventoryIndex!==null) inventoryMovements[editingInventoryIndex]=item;
-  else inventoryMovements.unshift(item);
-
-  localStorage.setItem('warith_inventory',JSON.stringify(inventoryMovements));
-  notifyInventorySaved(item,_edit);
-  editingInventoryIndex=null;
-  alert('تم حفظ حركة المخزن بنجاح ✓');
-  showScreen('inventory');
+  const previous=_edit?inventoryMovements[editingInventoryIndex]:null;
+  if(_edit&&!previous){alert('تعذر العثور على حركة المخزن المراد تعديلها.');return}
+  const item={...(previous||{}),id:_edit?previous.id:warithNewRecordId(inventoryMovements),move,type,name,qty,
+    status:type==='جهاز'?(document.getElementById('inv-status')?.value||'شغال'):'',date,beneficiary,beneficiaryMode:move==='صادر'?mode:'',
+    familyCode:move==='صادر'?familyCode:null,appealId:move==='صادر'?appealId:null,
+    source:(document.getElementById('inv-source')?.value||'').trim(),notes:(document.getElementById('inv-notes')?.value||'').trim(),
+    proof:move==='صادر'?await readInventoryProof():null};
+  if(_edit&&!item.proof)item.proof=previous.proof||null;
+  const btn=document.getElementById('inv-save-btn'),oldLabel=btn?.textContent;
+  if(btn){btn.disabled=true;btn.textContent='جارٍ التحقق من الحفظ…'}
+  try{
+    await warithCommitRecord('inventory',item);notifyInventorySaved(item,_edit);editingInventoryIndex=null;
+    alert(_edit?'تم تعديل حركة المخزن والتحقق من حفظها في السحابة ✓':'تم حفظ حركة المخزن والتحقق من ظهورها في السحابة ✓');
+    showScreen('inventory');
+  }catch(e){
+    console.error('Warith inventory save failed:',e);
+    alert('لم يتم اعتماد حفظ حركة المخزن. لم يتم عرض رسالة نجاح.\\n'+(e?.message||e));
+  }finally{if(btn){btn.disabled=false;btn.textContent=oldLabel||'حفظ الحركة'}}
 }
-
 function inventoryStockKey(m){
   const name=(m?.name||'').trim();
   if(!name)return '';
