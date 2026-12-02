@@ -5707,10 +5707,20 @@ async function warithCommitRecord(entity,item){
   if(!cfg)throw new Error('نوع السجل غير مدعوم');
   await warithSaveRecordConfirmed(entity,item);
   const key=String(cfg.id(item)||'');
-  const arr=warithSyncArray(entity);
+  const arr=warithSyncArray(entity),snapshot=arr.slice();
   const index=arr.findIndex(x=>String(cfg.id(x)||'')===key);
   if(index>=0)arr[index]=item;else arr.unshift(item);
-  warithSyncLocalSet(cfg,arr);
+  try{
+    warithSyncLocalSet(cfg,arr);
+    const savedRows=JSON.parse(warithSyncOriginalGetItem(cfg.key)||'[]');
+    const saved=Array.isArray(savedRows)?savedRows.find(x=>String(cfg.id(x)||'')===key):null;
+    if(!saved||JSON.stringify(saved)!==JSON.stringify(item))
+      throw new Error('تعذر التحقق من النسخة المحلية بعد الحفظ');
+  }catch(error){
+    arr.splice(0,arr.length,...snapshot);
+    try{warithSyncLocalSet(cfg,arr)}catch(_){}
+    throw new Error('تم تأكيد السجل في السحابة، لكن تعذر تحديث نسخة هذا الجهاز. لا تعاود إدخال سجل جديد؛ حدّث الصفحة ثم تحقق من السجل. '+(error?.message||error));
+  }
   return item;
 }
 
@@ -5747,10 +5757,7 @@ async function saveActivity(){
   const oldLabel=btn?.textContent;
   if(btn){btn.disabled=true;btn.textContent='جارٍ التحقق من الحفظ…'}
   try{
-    await warithSaveRecordConfirmed(entity,item);
-    if(_edit)arr[editingActivityIndex]=item;else arr.unshift(item);
-    const storageKey=entity==='help'?'warith_help':entity==='programs'?'warith_programs':'warith_expenses';
-    localStorage.setItem(storageKey,JSON.stringify(arr));
+    await warithCommitRecord(entity,item);
     const wasEdit=_edit;
     editingActivityIndex=null;
     alert(wasEdit?'تم تعديل السجل والتحقق من حفظه في السحابة ✓':'تم حفظ السجل والتحقق من ظهوره في السحابة ✓');
@@ -6841,6 +6848,7 @@ let warithSyncReady=false,warithSyncPulling=false,warithSyncChannel=null,warithS
 const warithSyncTimers={},warithSyncPending=new Set(),warithSyncShadow={},warithSyncDeleted={};
 Object.keys(WARITH_SYNC_CONFIG).forEach(k=>{const e=WARITH_SYNC_CONFIG[k].entity;warithSyncShadow[e]=new Map();warithSyncDeleted[e]=new Map()});
 const warithSyncOriginalSetItem=localStorage.setItem.bind(localStorage);
+const warithSyncOriginalGetItem=localStorage.getItem.bind(localStorage);
 const warithSyncOriginalRemoveItem=localStorage.removeItem.bind(localStorage);
 const warithSyncClientId=(()=>{try{let x=localStorage.getItem('warith_sync_client_id');if(!x){x=crypto.randomUUID?.()||('c_'+Date.now()+'_'+Math.random().toString(36).slice(2));warithSyncOriginalSetItem('warith_sync_client_id',x)}return x}catch(e){return 'c_'+Date.now()}})();
 function warithSyncNormalizeRemoteData(entity,data){
