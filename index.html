@@ -2909,7 +2909,21 @@ function renderFilesCenter(){
 
 }
 function openCentralFile(i){const f=window._visibleFiles?.[i];openFileViewer(f);}
-function deleteCentralFile(i){if(!hasAction('delete','files-center')){alert('ليس لديك صلاحية حذف المرفقات.');return}const f=window._visibleFiles?.[i];if(!f)return;if(!confirm('حذف هذا المرفق نهائياً من السجل الأصلي؟'))return;if(f.linkedAppealIndex!==undefined&&f.linkedAppealIndex!==null){const appeal=appeals[f.linkedAppealIndex];if(!appeal?.attachments?.[f.index])return;appeal.attachments.splice(f.index,1);localStorage.setItem('warith_appeals',JSON.stringify(appeals));}else{const arr=window[f.source];if(!Array.isArray(arr)||!arr[f.recordIndex]){const rec=arr?.find(x=>String(x.id)===String(f.recordKey)||String(x.c)===String(f.recordKey));if(!rec?.attachments?.[f.index])return;rec.attachments.splice(f.index,1);}else{arr[f.recordIndex].attachments.splice(f.index,1);}localStorage.setItem({families:'warith_families_v2',donors:'warith_donors',donations:'warith_donations',appeals:'warith_appeals',helps:'warith_help',programs:'warith_programs',expenses:'warith_expenses',inventoryMovements:'warith_inventory'}[f.source],JSON.stringify(arr));if(f.source==='families')localStorage.setItem('warith_families',JSON.stringify(arr));}renderFilesCenter();}
+async function deleteCentralFile(i){
+  if(!hasAction('delete','files-center')){alert('ليس لديك صلاحية حذف المرفقات.');return}
+  const f=window._visibleFiles?.[i];if(!f)return;
+  if(!confirm('حذف هذا المرفق نهائياً من السجل الأصلي؟'))return;
+  const entityMap={families:'families',donors:'donors',donations:'donations',appeals:'appeals',helps:'help',programs:'programs',expenses:'expenses',inventoryMovements:'inventory'};
+  let arr,record;
+  if(f.linkedAppealIndex!==undefined&&f.linkedAppealIndex!==null){arr=appeals;record=appeals[f.linkedAppealIndex]}
+  else{arr=window[f.source];if(!Array.isArray(arr))return;record=arr[f.recordIndex]||arr.find(x=>String(x?.id)===String(f.recordKey)||String(x?.c)===String(f.recordKey))}
+  if(!record||!record.attachments?.[f.index])return;
+  const attachments=record.attachments.slice();attachments.splice(f.index,1);
+  const entity=entityMap[f.source]||(f.linkedAppealIndex!==undefined?'appeals':null);
+  if(!entity){alert('تعذر تحديد نوع السجل المرتبط بالمرفق.');return}
+  try{await warithCommitRecord(entity,{...record,attachments,updatedAt:new Date().toISOString()});renderFilesCenter();alert('تم حذف المرفق والتحقق من تحديث السجل سحابياً ✓')}
+  catch(e){console.error('Central attachment delete failed:',e);alert('لم يتم حذف المرفق؛ تعذر تأكيد التحديث السحابي.\\n'+(e?.message||e))}
+}
 
 function goBackFromInKindDonations(){const u=currentUser();showScreen(u&&u.active!==false&&normalizeRole(u.role)==='مسؤول المخزن'&&!hasPermission('donations')?'inventory':'donations')}
 function showScreen(id){if(!['home','settings-hub','theme-settings'].includes(id)&&!canAccessScreen(id)){alert('ليس لديك صلاحية الوصول إلى هذا القسم.');return}document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));const target=document.getElementById(id);if(!target)return;target.classList.add('active');window.scrollTo(0,0);if(id==='home')renderHomeDashboard();if(id==='files-center')renderFilesCenter();if(id==='families'){populateFamilyFilterOptions();renderFamilies();}if(id==='family-followup')renderFamilyFollowup();if(id==='add-family'&&editingFamilyCode===null){const fc=document.getElementById('f-code');if(fc){fc.value=String(nextFamilyCode());fc.readOnly=true;}}if(id==='family-detail'){renderFamilyDetail();showFamilyTab('data');}if(id==='family-members')renderMembers();if(id==='add-member'&&editingMemberIndex===null)resetMemberForm();if(id==='donations'){if(window.warithSkipDonationDefaultTabOnce){window.warithSkipDonationDefaultTabOnce=false;}else{switchDonationTab('donors');}}if(id==='inventory'){renderInventory();}if(id==='activities'){switchActivityTab('help');renderActivities();}if(id==='add-activity'&&editingActivityIndex===null)resetActivityForm();if(id==='donors'){switchDonationTab('donors');}if(id==='add-donor'&&editingDonorIndex===null)resetDonorForm();if(id==='add-donation'){if(editingDonationIndex===null)resetDonationForm();const refreshDonationLists=()=>{const form=document.getElementById('add-donation');if(!form?.classList.contains('active'))return;const donorId=document.getElementById('dn-donor')?.value||'';const beneficiaryCode=document.getElementById('dn-beneficiary')?.value||'';const appealId=document.getElementById('dn-appeal')?.value||'';const beneficiaryName=beneficiaryCode?(families.find(f=>String(f.c)===String(beneficiaryCode))?.n||''):'';populateDonors(donorId);populateDonationBeneficiaries(beneficiaryCode,beneficiaryName);populateAppealDonations(appealId);};if(warithSyncReady){refreshDonationLists();}else{initWarithCloudSync().then(refreshDonationLists).catch(e=>console.warn('تحديث قوائم نافذة تسجيل التبرع بعد المزامنة فشل:',e));}}if(id==='appeals')renderAppeals();if(id==='appeal-detail'&&selectedAppealIndex!==null)openAppeal(selectedAppealIndex);if(id==='add-appeal'&&editingAppealIndex===null)resetAppealForm();if(id==='reports'){setDefaultReportDates();renderActiveReport();}}
@@ -3794,7 +3808,21 @@ async function downloadAppealCardPng(){
 
 function formatFileSize(bytes){if(bytes<1024)return bytes+' B';if(bytes<1024*1024)return (bytes/1024).toFixed(1)+' KB';return (bytes/1024/1024).toFixed(1)+' MB';}
 function renderFamilyAttachments(){const x=getFamily();if(!x)return;const list=x.attachments||[];const ownHtml=list.map((a,i)=>`<div class="attachment"><div>📄</div><div class="grow"><button type="button" class="file-link" onclick="openAttachment(${i})">${escapeHtml(a.name||'ملف')}</button><div class="fmeta">${escapeHtml(a.type||'ملف')} · ${formatFileSize(a.size||0)}</div></div><button type="button" class="more" title="فتح الملف" onclick="openAttachment(${i})">👁️</button><button type="button" class="more" title="حذف المرفق" onclick="deleteAttachment(${i})">🗑</button></div>`).join('');const linked=[];appeals.filter(a=>Number(a.familyCode)===Number(x.c)).forEach((a)=>{const ai=appeals.indexOf(a);(a.attachments||[]).forEach((f,j)=>linked.push(`<div class="attachment"><div>🔗</div><div class="grow"><button type="button" class="file-link" onclick="openAppealAttachment(${ai},${j})">${escapeHtml(f.name||'ملف')}</button><div class="fmeta">${escapeHtml(f.type||'ملف')} · مرتبط بالمناشدة #${escapeHtml(a.id||'')}</div></div><button type="button" class="more" title="فتح الملف" onclick="openAppealAttachment(${ai},${j})">👁️</button></div>`));});const html=[ownHtml,linked.join('')].filter(Boolean).join('')||'<div class="empty" style="padding:15px">لا توجد مرفقات</div>';const box=document.getElementById('familyAttachments');if(box)box.innerHTML=html;const tabBox=document.getElementById('familyAttachmentsTabList');if(tabBox)tabBox.innerHTML=html;}
-async function addFamilyAttachment(input){const x=getFamily(),original=input?.files?.[0];if(!x||!original)return;if(original.size>5*1024*1024){alert('حجم الملف أكبر من 5 MB.');input.value='';return}const file=await editImageBeforeUpload(original);if(!file){input.value='';return}chooseAttachmentCategory(cat=>{const reader=new FileReader();reader.onload=()=>{if(!x.attachments)x.attachments=[];x.attachments.push({name:original.name,type:file.type||original.type,size:file.size,data:reader.result,category:cat});try{const data=JSON.stringify(families);localStorage.setItem('warith_families_v2',data);localStorage.setItem('warith_families',data);renderFamilyAttachments();const box=document.getElementById('new-family-attachments');if(box)box.innerHTML='<div class="sub">تمت إضافة المرفق وسيظهر ضمن سجل العائلة.</div>';alert('تم حفظ المرفق بنجاح ✓')}catch(e){x.attachments.pop();alert('تعذر حفظ المرفق. قد تكون مساحة التخزين غير كافية.')}input.value=''};reader.readAsDataURL(file)},()=>{input.value=''})}
+async function addFamilyAttachment(input){
+  const x=getFamily(),original=input?.files?.[0];if(!x||!original)return;
+  if(original.size>5*1024*1024){alert('حجم الملف أكبر من 5 MB.');input.value='';return}
+  const file=await editImageBeforeUpload(original);if(!file){input.value='';return}
+  chooseAttachmentCategory(cat=>{
+    const reader=new FileReader();
+    reader.onload=async()=>{
+      const attachments=[...(x.attachments||[]),{name:original.name,type:file.type||original.type,size:file.size,data:reader.result,category:cat}];
+      try{await warithCommitRecord('families',{...x,attachments,updatedAt:new Date().toISOString()});renderFamilyAttachments();const box=document.getElementById('new-family-attachments');if(box)box.innerHTML='<div class="sub">تمت إضافة المرفق وسيظهر ضمن سجل العائلة.</div>';alert('تم حفظ المرفق والتحقق من حفظه سحابياً ✓')}
+      catch(e){console.error('Family attachment save failed:',e);alert('لم يتم اعتماد المرفق؛ تعذر تأكيد حفظه سحابياً.\\n'+(e?.message||e))}
+      input.value='';
+    };
+    reader.readAsDataURL(file);
+  },()=>{input.value=''});
+}
 async function downloadWatermarkedAttachment(file,img){
   let downloadUrl='';
   try{
@@ -3882,7 +3910,14 @@ async function openFileViewer(file){
 function closeFileViewer(){const back=document.getElementById('fileViewerBackdrop');if(back)back.style.display='none';const body=document.getElementById('fileViewerBody');if(body)body.innerHTML='';document.body.style.overflow='';}
 function openAttachment(i){const x=getFamily();const a=x?.attachments?.[i];openFileViewer(a);}
 
-function deleteAttachment(i){if(!hasAction('delete','files-center')){alert('ليس لديك صلاحية حذف المرفقات.');return}const x=getFamily();if(!x||!x.attachments?.[i])return;if(!confirm('حذف هذا المرفق؟'))return;x.attachments.splice(i,1);localStorage.setItem('warith_families_v2',JSON.stringify(families));localStorage.setItem('warith_families',JSON.stringify(families));renderFamilyAttachments();}
+async function deleteAttachment(i){
+  if(!hasAction('delete','files-center')){alert('ليس لديك صلاحية حذف المرفقات.');return}
+  const x=getFamily();if(!x||!x.attachments?.[i])return;
+  if(!confirm('حذف هذا المرفق؟'))return;
+  const attachments=x.attachments.slice();attachments.splice(i,1);
+  try{await warithCommitRecord('families',{...x,attachments,updatedAt:new Date().toISOString()});renderFamilyAttachments();alert('تم حذف المرفق والتحقق من تحديث سجل العائلة سحابياً ✓')}
+  catch(e){console.error('Family attachment delete failed:',e);alert('لم يتم حذف المرفق؛ تعذر تأكيد التحديث السحابي.\\n'+(e?.message||e))}
+}
 function renderFamilyDetail(){const x=getFamily();if(!x){showScreen('families');return}const members=x.membersList||[];document.getElementById('familyDetailContent').innerHTML=`<div class="card"><div class="row"><div class="avatar">${(x.head||'ع').charAt(0)}</div><div class="grow"><div class="code">رقم العائلة #${x.c}</div><div class="name">${x.n}</div><div class="sub">رب الأسرة: ${x.head||x.n} · المعرف: ${x.i}</div><div style="margin-top:9px;display:flex;gap:6px;flex-wrap:wrap"><a class="action primary" style="text-decoration:none;padding:8px 10px" href="tel:${x.phone||''}">📞 اتصال</a><a class="action" style="text-decoration:none;padding:8px 10px" href="https://wa.me/${(x.phone||'').replace(/^0/,'964').replace(/\D/g,'')}" target="_blank">💬 واتساب</a><button class="action" type="button" onclick="event.stopPropagation();exportFamilyText()">📋 نسخ السجل</button><button class="action" type="button" onclick="event.stopPropagation();exportFamilyCard()">🪪 بطاقة</button><a class="action" style="text-decoration:none;padding:8px 10px" href="sms:${x.phone||''}">✉️ SMS</a></div></div><span class="badge">${x.st}</span></div></div><div class="detail-grid"><div class="info"><small>عدد الأفراد</small><b>${members.length||x.m}</b></div><div class="info"><small>الراتب</small><b>${x.s||'0 د.ع'}</b></div><div class="info"><small>هل لديه راتب؟</small><b>${x.hasSalary||'غير محدد'}</b></div><div class="info"><small>الجهة المانحة</small><b>${x.salarySource||'لا توجد'}</b></div><div class="info"><small>السكن</small><b>${x.h||'غير محدد'}</b></div><div class="info"><small>الحقوق</small><b>${x.r||'غير محدد'}</b></div><div class="info"><small>المهنة</small><b>${x.j||'غير محدد'}</b></div><div class="info"><small>الحالة الاجتماعية</small><b>${x.social||'غير محدد'}</b></div></div><div class="card"><b>📎 مرفقات العائلة</b><div id="familyAttachments" class="attachments"></div><div class="attach-row"><label class="action primary" style="flex:1;text-align:center;cursor:pointer">＋ إضافة مرفق<input type="file" id="detail-attachment-input" onchange="addFamilyAttachment(this)"></label></div></div><div class="tabs"><button id="familyTabData" class="tab active" onclick="showFamilyTab('data')">البيانات</button><button class="tab" onclick="showScreen('family-members')">الأفراد (${members.length})</button><button id="familyTabHelps" class="tab" onclick="showFamilyTab('helps')">المساعدات</button><button id="familyTabAppeals" class="tab" onclick="showFamilyTab('appeals')">المناشدات</button><button id="familyTabDonations" class="tab" onclick="showFamilyTab('donations')">التبرعات</button><button id="familyTabDevices" class="tab" onclick="showFamilyTab('devices')">الأجهزة المسلّمة</button><button id="familyTabAttachments" class="tab" onclick="showFamilyTab('attachments')">المرفقات</button></div><div id="familyHelpsBox" style="display:none"></div><div id="familyAppealsBox" style="display:none"></div><div id="familyDonationsBox" style="display:none"></div><div id="familyDevicesBox" style="display:none"></div><div id="familyAttachmentsBox" style="display:none"><div class="card"><b>📎 مرفقات العائلة</b><div class="sub" style="margin:6px 0 10px">اضغط على اسم الملف لفتحه، أو 🗑 لحذفه.</div><div id="familyAttachmentsTabList" class="attachments"></div><div class="attach-row"><label class="action primary" style="flex:1;text-align:center;cursor:pointer">＋ إضافة مرفق<input type="file" id="tab-attachment-input" onchange="addFamilyAttachment(this)"></label></div></div></div><div id="familyDataBox"><div class="card"><b>عنوان السكن</b><div class="sub">${x.address||'العنوان غير مسجل'}</div><div style="margin-top:8px"><b>أقرب نقطة دالة</b><div class="sub">${x.landmark||'غير مسجلة'}</div></div>${x.map?`<a class="action" style="display:inline-block;margin-top:10px;text-decoration:none" href="${x.map}" target="_blank">📍 فتح الموقع</a>`:''}</div></div><div id="familyAppealsData"></div>`}
 renderFamilyAttachments();
 renderFamilyAppeals();
@@ -4468,49 +4503,10 @@ async function hideInKindDonationById(id){
 
 async function markInKindReceived(id,reopen=false){
   if(!hasAction('edit','donations')){alert('ليس لديك صلاحية تعديل التبرعات.');return}
-  const d=donations.find(x=>String(x.id)===String(id)); if(!d||d.type==='مالي')return;
-  const previous={received:d.received,updatedAt:d.updatedAt};
-  const next=reopen?'لا':'نعم';
-  const ts=new Date().toISOString();
-  d.received=next;
-  d.updatedAt=ts;
-  const cfg=warithSyncCfg('donations');
-  const sb=window.warithSupabase||await window.warithSupabaseReady;
-  try{
-    if(!sb)throw new Error('Supabase غير متاح');
-    window.warithSupabase=sb;
-
-    let sessionResult=await sb.auth.getSession();
-    if(!sessionResult?.data?.session?.user){
-      const refreshed=await sb.auth.refreshSession();
-      sessionResult=refreshed;
-    }
-    if(!sessionResult?.data?.session?.user)throw new Error('جلسة Supabase غير صالحة أو منتهية');
-
-    const key=String(cfg.id(d)||'');
-    if(!key||key==='undefined'||key==='null')throw new Error('مفتاح التبرع غير صالح');
-
-    const {error}=await sb.from('client_sync_records').upsert({
-      entity:'donations',
-      record_key:key,
-      data:d,
-      updated_at:ts,
-      deleted:false
-    },{onConflict:'entity,record_key'});
-    if(error)throw error;
-
-    warithSyncLocalSet(cfg,donations);
-    if(warithSyncShadow.donations)warithSyncShadow.donations.set(key,{...d});
-    if(warithSyncDeleted.donations)warithSyncDeleted.donations.delete(key);
-    renderInKindDonations();
-    alert(reopen?'تم إرجاع التبرع إلى غير المستلم ✓':'تم تسجيل استلام التبرع العيني ومزامنته ✓');
-  }catch(e){
-    d.received=previous.received;
-    d.updatedAt=previous.updatedAt;
-    try{warithSyncLocalSet(cfg,donations);renderInKindDonations()}catch(_){}
-    console.error('حفظ حالة استلام التبرع العيني سحابياً فشل:',e);
-    alert('تعذر حفظ حالة الاستلام في السحابة.\\n'+(e?.message||e));
-  }
+  const d=donations.find(x=>String(x.id)===String(id));if(!d||d.type==='مالي')return;
+  const next={...d,received:reopen?'لا':'نعم',updatedAt:new Date().toISOString()};
+  try{await warithCommitRecord('donations',next);renderInKindDonations();alert(reopen?'تم إرجاع التبرع إلى غير المستلم ✓':'تم تسجيل استلام التبرع العيني والتحقق من حفظه ✓')}
+  catch(e){console.error('تحديث استلام التبرع العيني فشل:',e);alert('تعذر اعتماد حالة الاستلام؛ لم يتم تأكيد الحفظ السحابي.\\n'+(e?.message||e))}
 }
 
 async function switchDonationTab(tab){const donorsTab=document.getElementById('donorsTab'),recordsTab=document.getElementById('recordsTab'),unpaidTab=document.getElementById('unpaidDonationsTab'),td=document.getElementById('tabDonors'),tr=document.getElementById('tabRecords'),tu=document.getElementById('tabUnpaid');[donorsTab,recordsTab,unpaidTab].forEach(x=>{if(x){x.style.display='none';x.classList.remove('active');}});[td,tr,tu].forEach(x=>{if(x)x.classList.remove('active');});if(tab==='unpaid'){unpaidTab?.classList.add('active');unpaidTab?.style.setProperty('display','block');tu?.classList.add('active');renderUnpaidDonations();return}if(tab==='records'){recordsTab?.classList.add('active');recordsTab?.style.setProperty('display','block');tr?.classList.add('active');await ensureDonationCloudVisible();renderDonations();}else{donorsTab?.classList.add('active');donorsTab?.style.setProperty('display','block');td?.classList.add('active');await ensureDonationCloudVisible();renderDonors();}}
@@ -4526,35 +4522,10 @@ async function markUnpaidDonationPaid(id){
   if(!hasAction('edit','donations')){alert('ليس لديك صلاحية تعديل التبرعات.');return}
   const d=donations.find(x=>String(x.id)===String(id))||unpaidDonationsCache.flatMap(g=>g.donations).find(x=>String(x.id)===String(id));
   if(!d){alert('لم يتم العثور على التبرع. حدّث الصفحة وحاول مرة أخرى.');return}
-  const previous={paid:d.paid,updatedAt:d.updatedAt};
-  const ts=new Date().toISOString();
-  d.paid='تم التسديد';d.updatedAt=ts;
-  const cfg=warithSyncCfg('donations');
-  try{
-    const sb=window.warithSupabase||await window.warithSupabaseReady;
-    if(!sb)throw new Error('Supabase غير متاح');
-    window.warithSupabase=sb;
-    let sessionResult=await sb.auth.getSession();
-    if(!sessionResult?.data?.session?.user)sessionResult=await sb.auth.refreshSession();
-    if(!sessionResult?.data?.session?.user)throw new Error('جلسة Supabase غير صالحة أو منتهية');
-    const key=String(cfg.id(d)||'');
-    if(!key||key==='undefined'||key==='null')throw new Error('مفتاح التبرع غير صالح');
-    const {error}=await sb.from('client_sync_records').upsert({entity:'donations',record_key:key,data:d,updated_at:ts,deleted:false},{onConflict:'entity,record_key'});
-    if(error)throw error;
-    warithSyncLocalSet(cfg,donations);
-    if(warithSyncShadow.donations)warithSyncShadow.donations.set(key,{...d});
-    if(warithSyncDeleted.donations)warithSyncDeleted.donations.delete(key);
-    document.getElementById('unpaidDetailsOverlay')?.remove();
-    await renderUnpaidDonations();
-    alert('تم تحديث حالة التبرع إلى «تم التسديد» ومزامنته مع السحابة ✓');
-  }catch(e){
-    d.paid=previous.paid;d.updatedAt=previous.updatedAt;
-    try{warithSyncLocalSet(cfg,donations)}catch(_){}
-    console.error('تعذر تحديث حالة التسديد:',e);
-    alert('تعذر حفظ حالة التسديد في السحابة.\\n'+(e?.message||e));
-  }
+  const next={...d,paid:'تم التسديد',updatedAt:new Date().toISOString()};
+  try{await warithCommitRecord('donations',next);document.getElementById('unpaidDetailsOverlay')?.remove();await renderUnpaidDonations();alert('تم تحديث حالة التبرع إلى «تم التسديد» والتحقق من حفظه سحابياً ✓')}
+  catch(e){console.error('تعذر تحديث حالة التسديد:',e);alert('تعذر حفظ حالة التسديد في السحابة.\\n'+(e?.message||e))}
 }
-
 
 function donorAllocationTotals(donorId){const cats=['خاص','عام','صناديق','خمس السادة خمس','سهم الإمام','أخرى'];const totals={};cats.forEach(c=>totals[c]=0);donations.filter(d=>Number(d.donorId)===Number(donorId)&&d.type==='مالي').forEach(d=>{const c=cats.includes(d.allocation)?d.allocation:'أخرى';totals[c]+=Number(d.amount)||0});return totals;}
 function donorAllocationTotals(donorId){const cats=['خاص','عام','صناديق','خمس السادة خمس','سهم الإمام','أخرى'];const totals={};cats.forEach(c=>totals[c]=0);donations.filter(d=>Number(d.donorId)===Number(donorId)&&d.type==='مالي').forEach(d=>{const c=cats.includes(d.allocation)?d.allocation:'أخرى';totals[c]+=Number(d.amount)||0});return totals;}
@@ -5912,8 +5883,18 @@ function openProgramDetail(i){
   document.body.appendChild(box);
 }
 function renderProgramDetailView(){const overlay=document.getElementById('programDetailOverlay');if(!overlay)return;const i=programs.findIndex(p=>p===programs.find((_,idx)=>idx===editingActivityIndex));}
-async function persistProgramRecipientsToCloud(i){const p=programs[i];if(!p)return false;const sb=window.warithSupabase;if(!sb)return false;try{const session=await sb.auth.getSession();if(!session?.data?.session?.user)throw new Error('لا توجد جلسة سحابية صالحة');const ts=new Date().toISOString();p.updatedAt=ts;const payload={...p,families:(p.families||[]).map(v=>({familyCode:Number(v.familyCode),received:!!v.received})),updatedAt:ts};localStorage.setItem('warith_programs',JSON.stringify(programs));const {data,error}=await sb.from('client_sync_records').upsert({entity:'programs',record_key:String(p.id),data:payload,updated_at:ts,deleted:false},{onConflict:'entity,record_key'}).select('entity,record_key,data,updated_at,deleted').single();if(error)throw error;if(!data||data.deleted||String(data.record_key)!==String(p.id))throw new Error('لم يتم تأكيد السجل السحابي');const remote=data.data||{};for(const k of ['id','name','date','status','details'])if(String(remote[k]??'')!==String(payload[k]??''))throw new Error('لم تتطابق بيانات البرنامج بعد الحفظ: '+k);const remoteFamilies=Array.isArray(remote.families)?remote.families:[];if(remoteFamilies.length!==payload.families.length)throw new Error('عدد العوائل لم يتطابق بعد الحفظ');for(const v of payload.families){const rv=remoteFamilies.find(x=>Number(x.familyCode)===Number(v.familyCode));if(!rv||!!rv.received!==!!v.received)throw new Error('حالة الاستلام لم تتطابق بعد الحفظ');}if(warithSyncShadow?.programs)warithSyncShadow.programs.set(String(p.id),payload);if(warithSyncDeleted?.programs)warithSyncDeleted.programs.delete(String(p.id));return true;}catch(e){console.error('Program cloud save failed:',e);return false;}}
-async function saveProgramRecipients(i){if(!programs[i])return;programs[i].families=programSelectedFamilies.map(v=>({familyCode:Number(v.familyCode),received:!!v.received}));const ok=await persistProgramRecipientsToCloud(i);if(!ok){alert('تعذر تأكيد حفظ حالة الاستلام بالسحابة. بقيت التغييرات محلياً؛ تحقق من الاتصال وأعد المحاولة.');return;}document.getElementById('programDetailOverlay')?.remove();renderActivities();alert('تم حفظ حالة الاستلام سحابياً بنجاح ✓');}
+async function persistProgramRecipientsToCloud(i){
+  const p=programs[i];if(!p)return false;
+  const payload={...p,families:(p.families||[]).map(v=>({familyCode:Number(v.familyCode),received:!!v.received})),updatedAt:new Date().toISOString()};
+  try{await warithCommitRecord('programs',payload);return true}
+  catch(e){console.error('Program cloud save failed:',e);return false}
+}
+async function saveProgramRecipients(i){
+  const p=programs[i];if(!p)return;
+  const payload={...p,families:programSelectedFamilies.map(v=>({familyCode:Number(v.familyCode),received:!!v.received}))};
+  try{await warithCommitRecord('programs',payload);document.getElementById('programDetailOverlay')?.remove();renderActivities();alert('تم حفظ حالة الاستلام والتحقق من حفظها سحابياً بنجاح ✓')}
+  catch(e){console.error('حفظ حالة استلام البرنامج فشل:',e);alert('تعذر تأكيد حفظ حالة الاستلام بالسحابة. لم يتم اعتماد التعديل.\\n'+(e?.message||e))}
+}
 
 function expenseCategoryFromDetails(details){const d=String(details||'').toLowerCase().replace(/[أإآٱ]/g,'ا');if(/ايجار/.test(d))return 'ايجار';if(/نقل|نقليات|اجرة نقل|اجور نقل/.test(d))return 'نقل';if(/صيانة|تصليح|تبريد/.test(d)){if(/احتياطية/.test(d))return 'مواد احتياطية';return 'صيانة'}if(/انشائية|انشائية/.test(d))return 'انشائية';if(/احتياطية|مواد احتياطية/.test(d))return 'مواد احتياطية';return 'أخرى'}
 function effectiveExpenseCategory(x){const c=String(x?.category||'').trim();if(c==='إنشائية')return 'انشائية';if(c==='احتياطية')return 'مواد احتياطية';if(c==='مصروفات الجمعية'||!c){return expenseCategoryFromDetails(x?.details)}if(c==='مواد احتياطية')return 'مواد احتياطية';return c}
@@ -7015,7 +6996,17 @@ function renderWarithTickerSettings(){const screen=document.getElementById('tick
 function addTickerQuote(){const current=warithTickerReadQuoteDrafts();current.push({id:'quote-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),text:'',source:'',active:true});warithTickerQuoteDrafts=current;renderWarithTickerSettings()}
 function removeTickerQuote(index){const current=warithTickerReadQuoteDrafts();current.splice(index,1);warithTickerQuoteDrafts=current;renderWarithTickerSettings()}
 function openTickerSettings(){if(!hasPermission('ticker-settings')){alert('ليس لديك صلاحية إدارة إعدادات الشريط المتحرك.');return}showScreen('ticker-settings');renderWarithTickerSettings()}
-function saveTickerSettings(){if(!hasPermission('ticker-settings')){alert('ليس لديك صلاحية تعديل إعدادات الشريط المتحرك.');return}const quotes=warithTickerReadQuoteDrafts();const displayIntervalSeconds=Math.max(2,Math.min(120,Number(document.getElementById('tickerDisplayIntervalSeconds')?.value)||WARITH_TICKER_DEFAULTS.displayIntervalSeconds));const animationDurationMs=Math.max(200,Math.min(1500,Number(document.getElementById('tickerAnimationDurationMs')?.value)||650));const quoteIntervalHours=Math.max(1,Math.min(168,Number(document.getElementById('tickerQuoteIntervalHours')?.value)||WARITH_TICKER_DEFAULTS.quoteIntervalHours));const newsExpiryHours=Math.max(1,Math.min(720,Number(document.getElementById('tickerNewsExpiryHours')?.value)||WARITH_TICKER_DEFAULTS.newsExpiryHours));const record={id:'main',welcomeText:document.getElementById('tickerWelcomeText')?.value?.trim()||'',introText:document.getElementById('tickerIntroText')?.value?.trim()||'',displayIntervalSeconds,animationDurationMs,quoteIntervalHours,newsExpiryHours,quotes,updatedAt:new Date().toISOString()};tickerSettingsRecords=[record];localStorage.setItem('warith_ticker_settings',JSON.stringify(tickerSettingsRecords));warithTickerQuoteDrafts=null;if(typeof warithSyncSchedule==='function')warithSyncSchedule('ticker_settings');warithTickerApplyCycleInterval();warithTickerShowNext(false);renderWarithTickerSettings();alert('تم حفظ إعدادات الشريط المتحرك بنجاح ✓')}
+async function saveTickerSettings(){
+  if(!hasPermission('ticker-settings')){alert('ليس لديك صلاحية تعديل إعدادات الشريط المتحرك.');return}
+  const quotes=warithTickerReadQuoteDrafts();
+  const displayIntervalSeconds=Math.max(2,Math.min(120,Number(document.getElementById('tickerDisplayIntervalSeconds')?.value)||WARITH_TICKER_DEFAULTS.displayIntervalSeconds));
+  const animationDurationMs=Math.max(200,Math.min(1500,Number(document.getElementById('tickerAnimationDurationMs')?.value)||650));
+  const quoteIntervalHours=Math.max(1,Math.min(168,Number(document.getElementById('tickerQuoteIntervalHours')?.value)||WARITH_TICKER_DEFAULTS.quoteIntervalHours));
+  const newsExpiryHours=Math.max(1,Math.min(720,Number(document.getElementById('tickerNewsExpiryHours')?.value)||WARITH_TICKER_DEFAULTS.newsExpiryHours));
+  const record={id:'main',welcomeText:document.getElementById('tickerWelcomeText')?.value?.trim()||'',introText:document.getElementById('tickerIntroText')?.value?.trim()||'',displayIntervalSeconds,animationDurationMs,quoteIntervalHours,newsExpiryHours,quotes,updatedAt:new Date().toISOString()};
+  try{await warithCommitRecord('ticker_settings',record);warithTickerQuoteDrafts=null;warithTickerApplyCycleInterval();warithTickerShowNext(false);renderWarithTickerSettings();alert('تم حفظ إعدادات الشريط المتحرك والتحقق منها سحابياً ✓')}
+  catch(e){console.error('حفظ إعدادات الشريط فشل:',e);alert('لم يتم اعتماد إعدادات الشريط؛ تعذر تأكيد الحفظ السحابي.\\n'+(e?.message||e))}
+}
 function warithTickerVisitorMessage(){const v=id=>document.getElementById(id)?.textContent||'—';return 'عدد الزوار — اليوم: '+v('warithVisitorsToday')+' · هذا الشهر: '+v('warithVisitorsMonth')+' · هذه السنة: '+v('warithVisitorsYear')+' · الكلي: '+v('warithVisitorsTotal')+' · الموجودون الآن: '+v('warithVisitorsOnline')}
 function warithTickerFormatNewsText(value){
 let text=String(value||'').trim();
