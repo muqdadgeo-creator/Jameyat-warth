@@ -4192,49 +4192,36 @@ async function pickDonorContact(){
     alert('تعذر استلام جهة الاتصال ('+(error?.name||'خطأ')+'). لم نغيّر الحقول. جرّب فتح الموقع مباشرة بمتصفح Chrome محدّث.');
   }
 } async function saveDonor(){
+  if(window.warithDonorSaving)return;
   const _edit=editingDonorIndex!==null;
   if(!hasAction(_edit?'edit':'add','donations')){alert('ليس لديك صلاحية هذه العملية.');return}
-  const name=document.getElementById('d-name').value.trim(),
-        phone=document.getElementById('d-phone').value.trim(),
-        address=document.getElementById('d-address').value.trim(),
-        map=document.getElementById('d-map').value.trim(),
-        notes=document.getElementById('d-notes').value.trim();
+  const name=document.getElementById('d-name').value.trim();
+  const phone=document.getElementById('d-phone').value.trim();
+  const address=document.getElementById('d-address').value.trim();
+  const map=document.getElementById('d-map').value.trim();
+  const notes=document.getElementById('d-notes').value.trim();
   if(!name){alert('يرجى إدخال اسم المتبرع');return}
-  let record;
-  if(editingDonorIndex!==null){
-    record={...donors[editingDonorIndex],name,phone,address,map,notes,updatedAt:new Date().toISOString()};
-    donors[editingDonorIndex]=record;
-  }else{
-    record={id:Date.now(),donorCode:generateUniqueDonorCode(),name,phone,address,map,notes,updatedAt:new Date().toISOString()};
-    donors.unshift(record);
-  }
-  // Persist locally first, then confirm the same record in cloud before showing success.
-  localStorage.setItem('warith_donors',JSON.stringify(donors));
+  const previous=_edit?donors[editingDonorIndex]:null;
+  if(_edit&&!previous){alert('تعذر العثور على المتبرع المراد تعديله.');return}
+  const record=_edit
+    ?{...previous,name,phone,address,map,notes}
+    :{id:warithNewRecordId(donors),donorCode:generateUniqueDonorCode(),name,phone,address,map,notes};
+  window.warithDonorSaving=true;
+  const btn=document.querySelector('#add-donor button.action.primary');
+  const oldLabel=btn?.textContent;
+  if(btn){btn.disabled=true;btn.textContent='جارٍ التحقق من الحفظ…'}
   try{
-    const sb=window.warithSupabase||await window.warithSupabaseReady;
-    if(!sb)throw new Error('خدمة السحابة غير متاحة');
-    window.warithSupabase=sb;
-    if(!warithSyncReady)await initWarithCloudSync();
-    if(!warithSyncReady)throw new Error(warithSyncLastError||'المزامنة غير جاهزة؛ تأكد من تسجيل الدخول والاتصال');
-    await warithSyncPushChanges('donors');
-    const {data,error}=await sb.from('client_sync_records')
-      .select('record_key,data,deleted')
-      .eq('entity','donors')
-      .eq('record_key',String(record.id))
-      .maybeSingle();
-    if(error)throw error;
-    if(!data||data.deleted||!data.data||
-      !['id','name','phone','address','map','notes'].every(k=>String(data.data?.[k]??'')===String(record[k]??''))){
-      throw new Error('لم يتم تأكيد وصول التعديل إلى السحابة');
-    }
-    warithSyncPending.delete('donors');
+    await warithCommitRecord('donors',record);
     editingDonorIndex=null;
     resetDonorForm();
-    alert('تم حفظ المتبرع والتحقق من حفظه في السحابة بنجاح ✓');
+    alert(_edit?'تم تعديل المتبرع والتحقق من حفظه في السحابة ✓':'تم حفظ المتبرع والتحقق من ظهوره في السحابة ✓');
     showScreen('donations');
   }catch(e){
-    console.error('حفظ المتبرع سحابياً فشل:',e);
-    alert('التعديل محفوظ على هذا الجهاز، لكن لم نتمكن من تأكيد حفظه في السحابة. لا تغلق الصفحة ولا تعِد إدخال السجل.\nالسبب: '+(e?.message||e));
+    console.error('Warith donor save failed:',e);
+    alert('لم يتم اعتماد حفظ المتبرع. لم يتم عرض رسالة نجاح.\\n'+(e?.message||e));
+  }finally{
+    window.warithDonorSaving=false;
+    if(btn){btn.disabled=false;btn.textContent=oldLabel||'حفظ'}
   }
 }
 function resetDonorForm(){editingDonorIndex=null;['d-code','d-name','d-phone','d-address','d-map','d-notes'].forEach(id=>{const e=document.getElementById(id);if(e)e.value=''});document.getElementById('donorFormTitle').textContent='إضافة متبرع';updateContactNameHint();}
@@ -5151,39 +5138,14 @@ async function saveFamilyEdit(){if(!hasAction('edit','families')){alert('ليس 
   payload.map=document.getElementById('e-map').value.trim();
   payload.st=document.getElementById('e-status').value;
   try{
-    const sb=window.warithSupabase||await window.warithSupabaseReady;
-    if(!sb)throw new Error('عميل Supabase غير متاح');
-    window.warithSupabase=sb;
-    let sessionResult=await sb.auth.getSession();
-    if(!sessionResult?.data?.session?.user)sessionResult=await sb.auth.refreshSession();
-    if(!sessionResult?.data?.session?.user)throw new Error('جلسة Supabase غير صالحة؛ سجّل الدخول مجدداً');
-    const {data:cloudRow,error}=await sb.from('client_sync_records').upsert({
-      entity:'families',record_key:key,data:payload,updated_at:(()=>{const v=payload.updatedAt;const d=typeof v==='number'||/^\d{10,13}$/.test(String(v||''))?new Date(Number(v)):new Date(v||Date.now());return Number.isNaN(d.getTime())?new Date().toISOString():d.toISOString()})(), deleted:false
-    },{onConflict:'entity,record_key'}).select('entity,record_key,data,updated_at,deleted').single();
-    if(error)throw error;
-    if(!cloudRow||cloudRow.deleted||String(cloudRow.record_key)!==key)throw new Error('لم يتم تأكيد حفظ سجل العائلة في السحابة');
-    const remote=cloudRow.data||{};
-    for(const field of ['head','phone','m','social','hasSalary','salarySource','s','r','i','h','address','addressCode','landmark','map','st']){
-      if(String(remote[field]??'')!==String(payload[field]??''))throw new Error('لم تتطابق بيانات السحابة بعد الحفظ: '+field);
-    }
-    Object.assign(x,payload);
-    const data=JSON.stringify(families);
-    localStorage.setItem('warith_families_v2',data);
-    localStorage.setItem('warith_families',data);
-    const check=JSON.parse(localStorage.getItem('warith_families_v2')||'[]');
-    const saved=check.find(f=>String(f.c)===key);
-    if(!saved||saved.head!==head||saved.phone!==phone)throw new Error('تم الحفظ سحابياً لكن تعذر التحقق من النسخة المحلية');
-    if(warithSyncShadow.families)warithSyncShadow.families.set(key,{...payload});
-    if(warithSyncDeleted.families)warithSyncDeleted.families.delete(key);
-    warithSyncPending.delete('families');
+    await warithCommitRecord('families',payload);
     alert('تم حفظ تعديلات العائلة في السحابة والتحقق منها بنجاح ✓');
     showScreen('family-detail');
   }catch(e){
     console.error('حفظ تعديلات العائلة سحابياً فشل:',e);
-    alert('لم يتم تأكيد حفظ التعديلات في السحابة. لم نعرض رسالة نجاح.\n'+(e?.message||e));
+    alert('لم يتم تأكيد حفظ التعديلات في السحابة. لم نعرض رسالة نجاح.\\n'+(e?.message||e));
   }
 }
-
 
 
 let inventoryMovements=(()=>{try{
@@ -5785,6 +5747,12 @@ function toggleProgramFamily(code,checked){
   renderProgramFamilyPicker();
 }
 async function toggleProgramReceived(programIndex,code,received){const i=programSelectedFamilies.findIndex(v=>v.familyCode===Number(code));if(i<0)return;programSelectedFamilies[i].received=!!received;const p=programs[programIndex];if(!p)return;p.families=programSelectedFamilies.map(v=>({familyCode:Number(v.familyCode),received:!!v.received}));const ok=await persistProgramRecipientsToCloud(programIndex);if(!ok)alert('تم تغيير حالة الاستلام محلياً، لكن تعذر تأكيد حفظها سحابياً. تحقق من الاتصال ثم اضغط «حفظ حالة الاستلام» لإعادة المحاولة.');}
+function warithNewRecordId(records){
+  const list=Array.isArray(records)?records:[];
+  let candidate=Number(String(Date.now())+String(Math.floor(Math.random()*1000)).padStart(3,'0'));
+  while(list.some(x=>String(x?.id??'')===String(candidate)))candidate++;
+  return candidate;
+}
 const warithRecordSaveLocks=new Map();
 async function warithSaveRecordConfirmed(entity,item){
   const cfg=warithSyncCfg(entity);
