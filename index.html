@@ -1479,7 +1479,7 @@ function selectWarithTheme(theme){applyWarithTheme(theme,true)}function openThem
 <button class="chip" onclick="setAppealFilter('مغلقة')">مغلقة</button>
 </div>
 <div class="actions">
-<button class="action primary" onclick="showScreen('add-appeal')">＋ إضافة مناشدة</button>
+<button class="action primary" onclick="startNewAppeal()">＋ إضافة مناشدة</button>
 </div>
 <div class="section"><b>آخر المناشدات</b><span class="count">يعرض آخر 5 فقط</span></div>
 <div id="appealList"></div>
@@ -1938,6 +1938,7 @@ function resetAppealForm(){
   document.getElementById('appeal-attachments').innerHTML='';
   document.getElementById('appeal-attachment-input').value='';
 }
+function startNewAppeal(){resetAppealForm();showScreen('add-appeal');}
 const ATTACHMENT_CATEGORY_OPTIONS=[{value:'شخصية',icon:'🪪',label:'شخصية'},{value:'طبية',icon:'🩺',label:'طبية'},{value:'مالية',icon:'💰',label:'مالية'},{value:'توثيقية',icon:'🗂️',label:'توثيقية'},{value:'رسمية',icon:'🏛️',label:'رسمية'},{value:'ملفات',icon:'📄',label:'ملفات'}];
 function chooseAttachmentCategory(onChoose,onCancel){
   const old=document.getElementById('attachmentCategoryPicker');if(old)old.remove();
@@ -4829,7 +4830,7 @@ function startNewDonation(){
   showScreen('add-donation');
 }
 function addDonationForAppeal(appealId){
-  showScreen('add-donation');
+  startNewDonation();
   setDonationType('مالي');
   populateAppealDonations(appealId);
 }
