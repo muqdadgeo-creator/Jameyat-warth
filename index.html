@@ -2953,12 +2953,17 @@ function openCentralFile(i){const f=window._visibleFiles?.[i];openFileViewer(f);
 function deleteCentralFile(i){if(!hasAction('delete','files-center')){alert('ليس لديك صلاحية حذف المرفقات.');return}const f=window._visibleFiles?.[i];if(!f)return;if(!confirm('حذف هذا المرفق نهائياً من السجل الأصلي؟'))return;if(f.linkedAppealIndex!==undefined&&f.linkedAppealIndex!==null){const appeal=appeals[f.linkedAppealIndex];if(!appeal?.attachments?.[f.index])return;appeal.attachments.splice(f.index,1);localStorage.setItem('warith_appeals',JSON.stringify(appeals));}else{const arr=window[f.source];if(!Array.isArray(arr)||!arr[f.recordIndex]){const rec=arr?.find(x=>String(x.id)===String(f.recordKey)||String(x.c)===String(f.recordKey));if(!rec?.attachments?.[f.index])return;rec.attachments.splice(f.index,1);}else{arr[f.recordIndex].attachments.splice(f.index,1);}localStorage.setItem({families:'warith_families_v2',donors:'warith_donors',donations:'warith_donations',appeals:'warith_appeals',helps:'warith_help',programs:'warith_programs',expenses:'warith_expenses',inventoryMovements:'warith_inventory'}[f.source],JSON.stringify(arr));if(f.source==='families')localStorage.setItem('warith_families',JSON.stringify(arr));}renderFilesCenter();}
 
 function goBackFromInKindDonations(){const u=currentUser();showScreen(u&&u.active!==false&&normalizeRole(u.role)==='مسؤول المخزن'&&!hasPermission('donations')?'inventory':'donations')}
-function showScreen(id){if(!['home','settings-hub','theme-settings'].includes(id)&&!canAccessScreen(id)){alert('ليس لديك صلاحية الوصول إلى هذا القسم.');return}document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));const target=document.getElementById(id);if(!target)return;target.classList.add('active');window.scrollTo(0,0);if(id==='home')renderHomeDashboard();if(id==='files-center')renderFilesCenter();if(id==='families'){populateFamilyFilterOptions();renderFamilies();}if(id==='family-followup')renderFamilyFollowup();if(id==='add-family'&&editingFamilyCode===null){const fc=document.getElementById('f-code');if(fc){fc.value=String(nextFamilyCode());fc.readOnly=true;}}if(id==='family-detail'){renderFamilyDetail();showFamilyTab('data');}if(id==='family-members')renderMembers();if(id==='add-member'&&editingMemberIndex===null)resetMemberForm();if(id==='donations'){if(window.warithSkipDonationDefaultTabOnce){window.warithSkipDonationDefaultTabOnce=false;}else{switchDonationTab('donors');}}if(id==='inventory'){renderInventory();}if(id==='activities'){switchActivityTab('help');renderActivities();}if(id==='add-activity'&&editingActivityIndex===null)resetActivityForm();if(id==='donors'){switchDonationTab('donors');}if(id==='add-donor'&&editingDonorIndex===null)resetDonorForm();if(id==='add-donation'){if(editingDonationIndex===null)resetDonationForm();const refreshDonationLists=()=>{const form=document.getElementById('add-donation');if(!form?.classList.contains('active'))return;const donorId=document.getElementById('dn-donor')?.value||'';const beneficiaryCode=document.getElementById('dn-beneficiary')?.value||'';const appealId=document.getElementById('dn-appeal')?.value||'';const beneficiaryName=beneficiaryCode?(families.find(f=>String(f.c)===String(beneficiaryCode))?.n||''):'';populateDonors(donorId);populateDonationBeneficiaries(beneficiaryCode,beneficiaryName);populateAppealDonations(appealId);};if(warithSyncReady){refreshDonationLists();}else{initWarithCloudSync().then(refreshDonationLists).catch(e=>console.warn('تحديث قوائم نافذة تسجيل التبرع بعد المزامنة فشل:',e));}}if(id==='appeals')renderAppeals();if(id==='appeal-detail'&&selectedAppealIndex!==null)openAppeal(selectedAppealIndex);if(id==='add-appeal'&&editingAppealIndex===null)resetAppealForm();if(id==='reports'){setDefaultReportDates();renderActiveReport();}}
+function resetNewFamilyEntryForm(){['f-head','f-phone','f-members','f-job','f-salary-source','f-salary','f-rights','f-id','f-address','f-landmark','f-address-code','f-map'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});['f-social','f-has-salary','f-housing'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});const status=document.getElementById('f-status');if(status)status.value='مستمر';const code=document.getElementById('f-code');if(code){code.value=String(nextFamilyCode());code.readOnly=true;}const file=document.getElementById('family-attachment-input');if(file)file.value='';const attachments=document.getElementById('new-family-attachments');if(attachments)attachments.innerHTML='';const location=document.getElementById('location-status');if(location)location.textContent='اضغط «إضافة موقع» لتحديد الموقع الحالي.';const note=document.getElementById('f-address-code-note');if(note)note.textContent='سيُحدد تلقائياً من عنوان السكن.';if(typeof toggleSalarySource==='function')toggleSalarySource();}
+function showScreen(id){if(!['home','settings-hub','theme-settings'].includes(id)&&!canAccessScreen(id)){alert('ليس لديك صلاحية الوصول إلى هذا القسم.');return}document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));const target=document.getElementById(id);if(!target)return;target.classList.add('active');window.scrollTo(0,0);if(id==='home')renderHomeDashboard();if(id==='files-center')renderFilesCenter();if(id==='families'){populateFamilyFilterOptions();renderFamilies();}if(id==='family-followup')renderFamilyFollowup();if(id==='add-family'&&editingFamilyCode===null)resetNewFamilyEntryForm();if(id==='add-appeal'&&editingAppealIndex===null){if(window.warithPreserveAppealPrefillOnce)window.warithPreserveAppealPrefillOnce=false;else resetAppealForm();}if(id==='family-detail'){renderFamilyDetail();showFamilyTab('data');}if(id==='family-members')renderMembers();if(id==='add-member'&&editingMemberIndex===null)resetMemberForm();if(id==='donations'){if(window.warithSkipDonationDefaultTabOnce){window.warithSkipDonationDefaultTabOnce=false;}else{switchDonationTab('donors');}}if(id==='inventory'){renderInventory();}if(id==='activities'){switchActivityTab('help');renderActivities();}if(id==='add-activity'&&editingActivityIndex===null)resetActivityForm();if(id==='donors'){switchDonationTab('donors');}if(id==='add-donor'&&editingDonorIndex===null)resetDonorForm();if(id==='add-donation'){if(editingDonationIndex===null)resetDonationForm();const refreshDonationLists=()=>{const form=document.getElementById('add-donation');if(!form?.classList.contains('active'))return;const donorId=document.getElementById('dn-donor')?.value||'';const beneficiaryCode=document.getElementById('dn-beneficiary')?.value||'';const appealId=document.getElementById('dn-appeal')?.value||'';const beneficiaryName=beneficiaryCode?(families.find(f=>String(f.c)===String(beneficiaryCode))?.n||''):'';populateDonors(donorId);populateDonationBeneficiaries(beneficiaryCode,beneficiaryName);populateAppealDonations(appealId);};if(warithSyncReady){refreshDonationLists();}else{initWarithCloudSync().then(refreshDonationLists).catch(e=>console.warn('تحديث قوائم نافذة تسجيل التبرع بعد المزامنة فشل:',e));}}if(id==='appeals')renderAppeals();if(id==='appeal-detail'&&selectedAppealIndex!==null)openAppeal(selectedAppealIndex);if(id==='add-appeal'&&editingAppealIndex===null)resetAppealForm();if(id==='reports'){setDefaultReportDates();renderActiveReport();}}
 
 /* ===== استعادة الصفحة والمسودات غير المحفوظة على الجهاز ===== */
 (function initWarithSessionDrafts(){
   const DRAFT_KEY='warith_session_drafts_v1';
   const ACTIVE_KEY='warith_active_screen_v1';
+  // نماذج المعاملات لا تستعيد قيماً قديمة؛ التعديل يملأ حقوله من السجل المختار مباشرة.
+  const NO_DRAFT_RESTORE_SCREENS=new Set(['add-family','add-appeal','add-donor','add-donation','add-activity','add-inventory','add-member']);
+  function clearScreenDraft(screenId){try{const drafts=readDrafts();if(drafts[screenId]){delete drafts[screenId];writeDrafts(drafts)}}catch(e){}}
+
   const EDIT_STATE_KEYS=['editingFamilyCode','editingMemberIndex','editingAppealIndex','selectedAppealIndex','selectedAid','editingDonorIndex','editingDonationIndex','editingInventoryIndex','editingActivityIndex','editingActivityType'];
   const excludedTypes=new Set(['password','file','button','submit','reset','image']);
   let restoreInProgress=false;
@@ -3042,6 +3047,7 @@ function showScreen(id){if(!['home','settings-hub','theme-settings'].includes(id
     return null;
   }
   function captureScreen(screenId){
+    if(NO_DRAFT_RESTORE_SCREENS.has(screenId)){clearScreenDraft(screenId);return;}
     const screen=document.getElementById(screenId);
     if(!screen)return;
     const fields=[];
@@ -3092,6 +3098,7 @@ function showScreen(id){if(!['home','settings-hub','theme-settings'].includes(id
     });
   }
   function restoreScreen(screenId){
+    if(NO_DRAFT_RESTORE_SCREENS.has(screenId)){clearScreenDraft(screenId);return;}
     const drafts=readDrafts(),draft=drafts[screenId];if(!draft)return;
     restoreInProgress=true;
     try{
@@ -3146,7 +3153,9 @@ function showScreen(id){if(!['home','settings-hub','theme-settings'].includes(id
       const skipAppealDraftRestore=current==='add-appeal'&&window.warithSkipAppealDraftRestoreOnce===true;
       if(skipAppealDraftRestore)window.warithSkipAppealDraftRestoreOnce=false;
       const skipFamilyDraftRestore=current==='family-detail'||current==='edit-family';
-      if(!skipDonationDraftRestore&&!skipAppealDraftRestore&&!skipFamilyDraftRestore)setTimeout(()=>restoreScreen(current),80);
+      const skipFormDraftRestore=NO_DRAFT_RESTORE_SCREENS.has(current);
+      if(skipFormDraftRestore)clearScreenDraft(current);
+      if(!skipDonationDraftRestore&&!skipAppealDraftRestore&&!skipFamilyDraftRestore&&!skipFormDraftRestore)setTimeout(()=>restoreScreen(current),80);
       return result;
     };
   }
@@ -3161,7 +3170,7 @@ function showScreen(id){if(!['home','settings-hub','theme-settings'].includes(id
       else{saved='families';try{sessionStorage.setItem(ACTIVE_KEY,'families')}catch(e){}}
     }
     const drafts=readDrafts();
-    if(drafts[saved]?.state&&saved!=='family-detail'&&saved!=='edit-family')applyEditState(drafts[saved].state);
+    if(drafts[saved]?.state&&saved!=='family-detail'&&saved!=='edit-family'&&!NO_DRAFT_RESTORE_SCREENS.has(saved))applyEditState(drafts[saved].state);
     if(typeof window.showScreen==='function'&&saved!=='home')window.showScreen(saved);
     else if(saved==='home')restoreScreen('home');
     if(saved==='edit-family'&&restoreFamilyCode&&typeof window.editFamily==='function')window.editFamily();
@@ -4020,6 +4029,7 @@ function addAppealForFamily(code){
   resetAppealForm();
   setAppealOwnerType('registered');
   populateAppealFamilies(code);
+  window.warithPreserveAppealPrefillOnce=true;
   showScreen('add-appeal');
 }
 
@@ -5343,6 +5353,7 @@ function openInventoryProof(index){
   if(item?.proof&&(item.proof.data||item.proof.storagePath)) openFileViewer(item.proof);
 }
 
+function createInventoryMovementId(){const used=new Set((Array.isArray(inventoryMovements)?inventoryMovements:[]).map(x=>String(x?.id??'')));let id=Date.now();while(used.has(String(id)))id++;return id;}
 async function saveInventoryMovement(){const _edit=editingInventoryIndex!==null; if(!hasAction(_edit?'edit':'add','inventory')){alert('ليس لديك صلاحية هذه العملية.');return}
   const move=document.getElementById('inv-move-type')?.value||'وارد';
   const type=document.getElementById('inv-item-type')?.value||'جهاز';
@@ -5359,12 +5370,9 @@ async function saveInventoryMovement(){const _edit=editingInventoryIndex!==null;
   const familyCode=mode==='appeal'?(Number(appeal?.familyCode||0)||null):(Number(selectedFamily?.c||0)||null);
 
   if(!name){alert('أدخل اسم الجهاز أو المادة');return}
-  if(qty<=0){alert('أدخل عدد صحيح أكبر من صفر');return}
+  if(!Number.isInteger(qty)||qty<=0){alert('أدخل عدد صحيح أكبر من صفر');return}
   if(move==='صادر' && mode==='appeal' && !appealId){alert('اختر رقم المناشدة');return}
-  // في الإخراج بدون مناشدة، ربط العائلة واسم المستفيد اختياريان.
 
-  // لا نسمح بإخراج كمية أكبر من المتوفر، ونحسب المتوفر من سجل الحركات نفسه.
-  // عند تعديل حركة إخراج نستثني الحركة القديمة حتى لا تُحسب مرتين.
   if(move==='صادر'){
     const availableMap=inventoryAvailableQty(editingInventoryIndex!==null?editingInventoryIndex:-1);
     const typeKey=type==='جهاز'?'جهاز':'مواد';
@@ -5377,29 +5385,63 @@ async function saveInventoryMovement(){const _edit=editingInventoryIndex!==null;
     }
   }
 
+  const oldItem=editingInventoryIndex!==null?inventoryMovements[editingInventoryIndex]:null;
   const item={
-    id:editingInventoryIndex!==null?inventoryMovements[editingInventoryIndex].id:Date.now(),
+    id:oldItem?.id??createInventoryMovementId(),
     move,type,name,qty,
     status:type==='جهاز'?(document.getElementById('inv-status')?.value||'شغال'):'',
-    date,
-    beneficiary,
-    beneficiaryMode:move==='صادر'?mode:'',
+    date,beneficiary,beneficiaryMode:move==='صادر'?mode:'',
     familyCode:move==='صادر'?familyCode:null,
     appealId:move==='صادر'?appealId:null,
     source:(document.getElementById('inv-source')?.value||'').trim(),
     notes:(document.getElementById('inv-notes')?.value||'').trim(),
-    proof:move==='صادر'?await readInventoryProof():null
+    proof:move==='صادر'?await readInventoryProof():null,
+    updatedAt:new Date().toISOString()
   };
-
-  if(editingInventoryIndex!==null && !item.proof) item.proof=inventoryMovements[editingInventoryIndex].proof||null;
-
-  if(editingInventoryIndex!==null) inventoryMovements[editingInventoryIndex]=item;
+  if(editingInventoryIndex!==null&&!item.proof)item.proof=oldItem?.proof||null;
+  if(editingInventoryIndex!==null)inventoryMovements[editingInventoryIndex]=item;
   else inventoryMovements.unshift(item);
 
+  // الحفظ المحلي أولاً، ثم دفع مباشر والتحقق من السجل نفسه في Supabase.
   localStorage.setItem('warith_inventory',JSON.stringify(inventoryMovements));
+  try{
+    const sb=window.warithSupabase||await window.warithSupabaseReady;
+    if(!sb)throw new Error('خدمة السحابة غير متاحة');
+    window.warithSupabase=sb;
+    if(!warithSyncReady)await initWarithCloudSync();
+    if(!warithSyncReady)throw new Error(warithSyncLastError||'المزامنة غير جاهزة؛ تحقق من الاتصال وتسجيل الدخول');
+    if(warithSyncTimers?.inventory){clearTimeout(warithSyncTimers.inventory);delete warithSyncTimers.inventory;}
+    warithSyncPending.add('inventory');
+    const pushed=await warithSyncPushChanges('inventory');
+    if(pushed===false)throw new Error('لم تبدأ عملية رفع حركة المخزن إلى السحابة');
+    const key=String(item.id);
+    const {data:cloudRow,error}=await sb.from('client_sync_records')
+      .select('record_key,data,deleted')
+      .eq('entity','inventory')
+      .eq('record_key',key)
+      .maybeSingle();
+    if(error)throw error;
+    const fields=['id','move','type','name','qty','status','date','beneficiary','beneficiaryMode','familyCode','appealId','source','notes'];
+    if(!cloudRow||cloudRow.deleted||!cloudRow.data||String(cloudRow.record_key)!==key||
+      fields.some(k=>String(cloudRow.data?.[k]??'')!==String(item[k]??''))||
+      (item.proof&&!cloudRow.data.proof)){
+      throw new Error('لم تتطابق بيانات حركة المخزن بعد رفعها؛ لم يتم اعتماد الحفظ السحابي');
+    }
+    if(warithSyncShadow.inventory)warithSyncShadow.inventory.set(key,{...cloudRow.data});
+    if(warithSyncDeleted.inventory)warithSyncDeleted.inventory.delete(key);
+    warithSyncPending.delete('inventory');
+    if(warithSyncTimers?.inventory){clearTimeout(warithSyncTimers.inventory);delete warithSyncTimers.inventory;}
+  }catch(e){
+    console.error('حفظ حركة المخزن سحابياً فشل:',e);
+    editingInventoryIndex=null;
+    notifyInventorySaved(item,_edit);
+    showScreen('inventory');
+    alert('الحركة محفوظة على هذا الجهاز، لكن لم يتم تأكيد حفظها في السحابة. لا تعِد إدخال الحركة حتى لا تتكرر؛ ستتم إعادة محاولة المزامنة تلقائياً عند توفر الاتصال.\\n'+(e?.message||e));
+    return;
+  }
   notifyInventorySaved(item,_edit);
   editingInventoryIndex=null;
-  alert('تم حفظ حركة المخزن بنجاح ✓');
+  alert(_edit?'تم تعديل حركة المخزن والتحقق من حفظها في السحابة ✓':'تم حفظ حركة المخزن والتحقق من وصولها إلى السحابة ✓');
   showScreen('inventory');
 }
 
@@ -5461,7 +5503,7 @@ function openAppealFromInventory(id){
   openAppeal(i);
 }
 function openInventoryForAppeal(id){
-  openInventoryMovement('out');
+  openInventoryMovement('صادر');
   const sel=document.getElementById('inv-appeal');
   if(sel){sel.value=String(id);onInventoryAppealChange();}
 }
