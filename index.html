@@ -6176,7 +6176,7 @@ function renderGeneralReport(){
 
   // عدد العوائل المستفيدة ضمن فترة التقرير المحددة، بنفس مصادر وآلية بطاقة الرئيسية.
   const reportBeneficiaryKeys=new Set();
-  const normalizeReportFamilyName=v=>String(v||'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/\\s+/g,' ').trim().toLowerCase();
+  const normalizeReportFamilyName=v=>String(v||'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/\s+/g,' ').trim().toLowerCase();
   const addReportBeneficiary=(code,name)=>{
     let c=String(code??'').trim();
     const n=normalizeReportFamilyName(name);
