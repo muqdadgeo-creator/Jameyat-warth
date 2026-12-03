@@ -6151,8 +6151,8 @@ function renderGeneralReport(){
   const un=ds.filter(x=>x.paid!=='تم التسديد');
   const moneyTotal=list=>reportMoney(list.reduce((n,x)=>n+Number(x.amount||0),0));
 
-  // تجميع كل الأجهزة المسلّمة فعلياً حسب اسم الصنف المسجل في حركة الإخراج.
-  const delivered=inv.filter(x=>x&&x.move==='صادر'&&x.type==='جهاز');
+  // تجميع الأجهزة والمواد المسلّمة فعلياً حسب اسم الصنف المسجل في حركة الإخراج.
+  const delivered=inv.filter(x=>x&&x.move==='صادر'&&['جهاز','مواد'].includes(x.type));
   const deliveredDevices={};
   delivered.forEach(x=>{
     const name=String(x.name||'').trim()||'غير محدد';
@@ -6203,8 +6203,8 @@ function renderGeneralReport(){
     </div>
     <div class="report-detail-columns">
       <div>
-        <div class="report-detail-heading">الأجهزة المسلمة</div>
-        ${deviceRows.map(([name,qty])=>stat(name,Number(qty).toLocaleString('en-US'))).join('')||stat('لا توجد أجهزة مسلّمة',0)}
+        <div class="report-detail-heading">الأجهزة والمواد المسلّمة</div>
+        ${deviceRows.map(([name,qty])=>stat(name,Number(qty).toLocaleString('en-US'))).join('')||stat('لا توجد أجهزة أو مواد مسلّمة',0)}
       </div>
       <div>
         <div class="report-detail-heading">عدد الحالات</div>
