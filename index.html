@@ -2398,37 +2398,17 @@ function renderHomeDashboard(){
   const financialAidTotalEl=document.getElementById('homeMonthlyFinancialAidTotal');
   if(financialAidTotalEl)financialAidTotalEl.textContent=combinedMonthlyFinancialTotal.toLocaleString('en-US')+' د.ع';
 
-  // عدد العوائل المستفيدة من كل أنواع المساعدة هذا الشهر؛ كل عائلة تُحسب مرة واحدة فقط.
-  const beneficiaryKeys=new Set();
-  const normalizeFamilyName=v=>String(v||'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/\s+/g,' ').trim().toLowerCase();
-  const addBeneficiary=(code,name)=>{
-    let c=String(code??'').trim();
-    const n=normalizeFamilyName(name);
-    if(!c||c==='0'||c==='null'||c==='undefined'){
-      const matched=n&&visibleFamilies.find(f=>normalizeFamilyName(f.head||f.n||f.name)===n);
-      if(matched)c=String(matched.c??matched.familyCode??'').trim();
-    }
-    if(c&&c!=='0'&&c!=='null'&&c!=='undefined'){beneficiaryKeys.add('code:'+c);return;}
-    if(n)beneficiaryKeys.add('name:'+n);
-  };
-  // المساعدات المالية: كل السجلات المسجلة خلال الشهر الحالي.
-  monthlyHelps.forEach(x=>addBeneficiary(x.familyCode??x.family_code,x.familyName??x.family_name));
-
-  // البرامج: لا تُحتسب العائلة إلا عند تأكيد الاستلام، ويُعتمد تاريخ البرنامج.
-  programs.filter(p=>p&&!isHiddenRecord(p)&&homeIsCurrentMonth(p.date)).forEach(p=>{
-    normalizeProgramFamilies(p).filter(v=>v.received).forEach(v=>{
-      addBeneficiary(v.familyCode, '');
-    });
+  // عدد العوائل المستفيدة من كل المصادر، مع احتساب غير المسجلين مرة واحدة.
+  const monthlyPrograms=programs.filter(p=>p&&!isHiddenRecord(p)&&homeIsCurrentMonth(p.date));
+  const monthlyInventory=visibleInventory.filter(x=>x&&x.move==='صادر'&&['جهاز','مواد'].includes(x.type)&&homeIsCurrentMonth(x.date));
+  const monthlyBeneficiaryFamilies=warithBeneficiaryCount({
+    helpsList:monthlyHelps,
+    programsList:monthlyPrograms,
+    inventoryList:monthlyInventory,
+    familiesList:visibleFamilies
   });
 
-  // المخزن: احتساب مستفيدي الأجهزة والمواد المصروفة خلال الشهر الحالي.
-  visibleInventory.filter(x=>
-    x&&x.move==='صادر'&&['جهاز','مواد'].includes(x.type)&&homeIsCurrentMonth(x.date)
-  ).forEach(x=>{
-    addBeneficiary(x.familyCode,x.beneficiary);
-  });
-
-  setText('homeMonthlyBeneficiaryFamilies',beneficiaryKeys.size);
+  setText('homeMonthlyBeneficiaryFamilies',monthlyBeneficiaryFamilies);
 
   // المناشدات: مكتملة / غير مكتملة لهذا الشهر.
   const monthlyAppeals=visibleAppeals.filter(x=>homeIsCurrentMonth(x.date));
@@ -5667,6 +5647,36 @@ function populateActivityFamilies(selected=''){const s=document.getElementById('
 function filterActivityFamilies(){populateActivityFamilies(document.getElementById('a-family')?.value||'');}
 function populateHelpAppeals(selected){const s=document.getElementById('a-appeal');if(!s)return;const note=document.getElementById('a-appeal-note');const previous=selected===undefined?String(s.value||''):String(selected||'');const closedStatuses=new Set(['مكتملة','مغلقة']);const list=appeals.filter(a=>!isHiddenRecord(a)&&(!closedStatuses.has(String(a.status||'').trim())||String(a.id)===previous)).sort(appealSortNewest);s.innerHTML='<option value="">بدون مناشدة</option>'+list.map(a=>{const family=a.familyCode?families.find(f=>Number(f.c)===Number(a.familyCode)):null;const familyName=family?.head||family?.n||'';const beneficiary=(a.familyCode?familyName:a.ownerName)||a.ownerName||familyName||'غير محدد';return `<option value="${escapeHtml(a.id)}">#${escapeHtml(a.id)} · ${escapeHtml(beneficiary)} · ${escapeHtml(a.type||'مناشدة')} · ${escapeHtml(a.status||'')}</option>`;}).join('');s.value=list.some(a=>String(a.id)===previous)?previous:'';if(note)note.textContent=list.length?('تظهر المناشدات المفتوحة أو قيد المتابعة فقط: '+list.length+' مناشدة متاحة للاختيار.'):'لا توجد مناشدات مفتوحة أو قيد المتابعة متاحة حالياً؛ تم استبعاد المناشدات المكتملة والمغلقة.';}
 let programSelectedFamilies=[];
+
+function warithBeneficiaryCount({helpsList=[],programsList=[],inventoryList=[],familiesList=[]}={}){
+  const keys=new Set();
+  const normalizeName=v=>String(v||'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/\\s+/g,' ').trim().toLowerCase();
+  const visibleFamilies=(familiesList||[]).filter(x=>x&&!isHiddenRecord(x));
+  const add=(code,name)=>{
+    let c=String(code??'').trim();
+    const n=normalizeName(name);
+    if(!c||c==='0'||c==='null'||c==='undefined'){
+      const matched=n&&visibleFamilies.find(f=>normalizeName(f.head||f.n||f.name)===n);
+      if(matched)c=String(matched.c??matched.familyCode??'').trim();
+    }
+    if(c&&c!=='0'&&c!=='null'&&c!=='undefined')keys.add('code:'+c);
+    else if(n)keys.add('name:'+n);
+  };
+  (helpsList||[]).filter(x=>x&&!isHiddenRecord(x)).forEach(x=>add(x.familyCode??x.family_code,x.familyName??x.family_name));
+  (programsList||[]).filter(p=>p&&!isHiddenRecord(p)).forEach(p=>{
+    const rows=Array.isArray(p.families)?p.families:[];
+    rows.forEach(v=>{
+      if(v&&typeof v==='object'&&!!v.received){
+        add(v.familyCode??v.family_code,v.familyName??v.family_name??v.name??v.beneficiary);
+      }
+    });
+  });
+  (inventoryList||[]).filter(x=>x&&!isHiddenRecord(x)&&x.move==='صادر'&&['جهاز','مواد'].includes(x.type)).forEach(x=>{
+    add(x.familyCode??x.family_code,x.beneficiary??x.familyName??x.family_name);
+  });
+  return keys.size;
+}
+
 function normalizeProgramFamilies(x){
   const raw=Array.isArray(x?.families)?x.families:(Array.isArray(x?.familyCodes)?x.familyCodes.map(c=>({familyCode:c,received:false})):[]);
   return raw.map(v=>typeof v==='object'?{familyCode:Number(v.familyCode),received:!!v.received}:{familyCode:Number(v),received:false}).filter(v=>v.familyCode);
@@ -6062,7 +6072,20 @@ async function deleteHiddenRecord(collectionName,index){
 function refreshAllViews(){renderFamilies();renderDonors();renderDonations();renderAppeals();renderInventory();renderActivities();renderActiveReport();renderHomeDashboard();}
 
 let activeReportTab='general';
-function reportDateOk(v){if(!v)return true;const from=document.getElementById('reportFrom')?.value||'';const to=document.getElementById('reportTo')?.value||'';return (!from||v>=from)&&(!to||v<=to)}
+function reportDateOk(v){
+  if(!v)return true;
+  const raw=String(v).trim().replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).slice(0,10);
+  let m=raw.match(/^(\\d{4})[-/.](\\d{1,2})[-/.](\\d{1,2})$/),key='';
+  if(m)key=`${m[1]}-${String(Number(m[2])).padStart(2,'0')}-${String(Number(m[3])).padStart(2,'0')}`;
+  else{
+    m=raw.match(/^(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{4})$/);
+    if(!m)return false;
+    key=`${m[3]}-${String(Number(m[2])).padStart(2,'0')}-${String(Number(m[1])).padStart(2,'0')}`;
+  }
+  const from=document.getElementById('reportFrom')?.value||'';
+  const to=document.getElementById('reportTo')?.value||'';
+  return (!from||key>=from)&&(!to||key<=to);
+}
 function setDefaultReportDates(){const f=document.getElementById('reportFrom'),t=document.getElementById('reportTo');if(f?.value||t?.value)return;const now=new Date();const y=now.getFullYear(),m=String(now.getMonth()+1).padStart(2,'0'),d=String(now.getDate()).padStart(2,'0');if(f)f.value=`${y}-01-01`;if(t)t.value=`${y}-${m}-${d}`;}
 function clearReportDates(){const f=document.getElementById('reportFrom'),t=document.getElementById('reportTo');if(f)f.value='';if(t)t.value='';renderActiveReport()}
 function switchReportTab(tab){activeReportTab=tab;document.querySelectorAll('[data-report-tab]').forEach(b=>b.classList.toggle('active',b.dataset.reportTab===tab));document.querySelectorAll('.report-panel').forEach(x=>x.style.display='none');const box=document.getElementById('report'+({general:'General',family:'Family',donor:'Donor',helps:'Helps',donations:'Donations',expenses:'Expenses',hidden:'Hidden'}[tab]||'General'));if(box)box.style.display='block';renderActiveReport()}
@@ -6170,25 +6193,15 @@ function renderGeneralReport(){
 
   const stat=(label,value)=>`<div class="report-detail-cell"><span>${escapeHtml(label)}</span><b>${escapeHtml(String(value))}</b></div>`;
 
-  // عدد العوائل المستفيدة ضمن فترة التقرير المحددة، بنفس مصادر وآلية بطاقة الرئيسية.
-  const reportBeneficiaryKeys=new Set();
-  const normalizeReportFamilyName=v=>String(v||'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/\s+/g,' ').trim().toLowerCase();
-  const addReportBeneficiary=(code,name)=>{
-    let c=String(code??'').trim();
-    const n=normalizeReportFamilyName(name);
-    if(!c||c==='0'||c==='null'||c==='undefined'){
-      const matched=n&&families.filter(f=>!isHiddenRecord(f)).find(f=>normalizeReportFamilyName(f.head||f.n||f.name)===n);
-      if(matched)c=String(matched.c??matched.familyCode??'').trim();
-    }
-    if(c&&c!=='0'&&c!=='null'&&c!=='undefined')reportBeneficiaryKeys.add('code:'+c);
-    else if(n)reportBeneficiaryKeys.add('name:'+n);
-  };
-  hs.forEach(x=>addReportBeneficiary(x.familyCode??x.family_code,x.familyName??x.family_name));
-  programs.filter(p=>p&&!isHiddenRecord(p)&&reportDateOk(p.date)).forEach(p=>{
-    normalizeProgramFamilies(p).filter(v=>v.received).forEach(v=>addReportBeneficiary(v.familyCode,''));
+  // عدد العوائل المستفيدة ضمن فترة التقرير المحددة، بنفس آلية لوحة العرض العام.
+  const reportPrograms=programs.filter(p=>p&&!isHiddenRecord(p)&&reportDateOk(p.date));
+  const reportInventory=inv.filter(x=>x&&x.move==='صادر'&&['جهاز','مواد'].includes(x.type));
+  const reportBeneficiaryFamilies=warithBeneficiaryCount({
+    helpsList:hs,
+    programsList:reportPrograms,
+    inventoryList:reportInventory,
+    familiesList:families
   });
-  inv.filter(x=>x&&x.move==='صادر'&&['جهاز','مواد'].includes(x.type)).forEach(x=>addReportBeneficiary(x.familyCode,x.beneficiary));
-  const reportBeneficiaryFamilies=reportBeneficiaryKeys.size;
 
   const reportPeriodText=((document.getElementById('reportFrom')?.value||'')||(document.getElementById('reportTo')?.value||''))?`${document.getElementById('reportFrom')?.value||'—'} إلى ${document.getElementById('reportTo')?.value||'—'}`:'كل الفترات';
   const body=`
