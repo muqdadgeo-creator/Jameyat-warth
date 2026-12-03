@@ -6151,28 +6151,24 @@ function renderGeneralReport(){
   const un=ds.filter(x=>x.paid!=='تم التسديد');
   const moneyTotal=list=>reportMoney(list.reduce((n,x)=>n+Number(x.amount||0),0));
 
-  const delivered=inv.filter(x=>x.move==='صادر'&&x.type==='جهاز');
-  const deviceQty=kind=>delivered.reduce((n,x)=>{
-    const name=String(x.name||'').trim().toLowerCase();
-    let match=false;
-    if(kind==='ثلاجة') match=/ثلاج/.test(name);
-    else if(kind==='مجمدة') match=/مجمد|فريزر|freezer/.test(name);
-    else if(kind==='سبلت') match=/سبلت|split/.test(name);
-    else if(kind==='مكيف') match=/مكيف|مبرد|كولر|cooler/.test(name)&&!/سبلت|split/.test(name);
-    else if(kind==='هيتر') match=/هيتر|دفاية|مدفأة|heater/.test(name);
-    else if(kind==='كيزر') match=/كيزر|سخان|geyser|خزان.*حار/.test(name);
-    return n+(match?Number(x.qty||0):0);
-  },0);
+  // تجميع كل الأجهزة المسلّمة فعلياً حسب اسم الصنف المسجل في حركة الإخراج.
+  const delivered=inv.filter(x=>x&&x.move==='صادر'&&x.type==='جهاز');
+  const deliveredDevices={};
+  delivered.forEach(x=>{
+    const name=String(x.name||'').trim()||'غير محدد';
+    deliveredDevices[name]=(deliveredDevices[name]||0)+(Number(x.qty)||0);
+  });
+  const deviceRows=Object.entries(deliveredDevices).sort((a,b)=>a[0].localeCompare(b[0],'ar'));
 
-  const caseTypes=['زواج','طبية','سكن','معيشية','دراسية'];
-  const caseQty=kind=>hs.reduce((n,x)=>{
-    const t=String(x.type||'').trim();
-    return n+((kind==='اخرى'?!caseTypes.includes(t):t===kind)?1:0);
-  },0);
+  // عرض جميع أنواع المساعدات المسجلة خلال فترة التقرير مع عدد سجلات كل نوع.
+  const helpCases={};
+  hs.forEach(x=>{
+    const kind=String(x.type||'').trim()||'غير محدد';
+    helpCases[kind]=(helpCases[kind]||0)+1;
+  });
+  const caseRows=Object.entries(helpCases).sort((a,b)=>a[0].localeCompare(b[0],'ar'));
 
   const stat=(label,value)=>`<div class="report-detail-cell"><span>${escapeHtml(label)}</span><b>${escapeHtml(String(value))}</b></div>`;
-  const deviceRows=['ثلاجة','مجمدة','سبلت','مكيف','هيتر','كيزر'];
-  const caseRows=['زواج','طبية','سكن','معيشية','دراسية','اخرى'];
 
   // عدد العوائل المستفيدة ضمن فترة التقرير المحددة، بنفس مصادر وآلية بطاقة الرئيسية.
   const reportBeneficiaryKeys=new Set();
@@ -6208,11 +6204,11 @@ function renderGeneralReport(){
     <div class="report-detail-columns">
       <div>
         <div class="report-detail-heading">الأجهزة المسلمة</div>
-        ${deviceRows.map(d=>stat(d,deviceQty(d))).join('')}
+        ${deviceRows.map(([name,qty])=>stat(name,Number(qty).toLocaleString('en-US'))).join('')||stat('لا توجد أجهزة مسلّمة',0)}
       </div>
       <div>
         <div class="report-detail-heading">عدد الحالات</div>
-        ${caseRows.map(x=>stat(x,caseQty(x))).join('')}
+        ${caseRows.map(([kind,count])=>stat(kind,count.toLocaleString('en-US'))).join('')||stat('لا توجد حالات مسجلة',0)}
       </div>
     </div>`;
   document.getElementById('reportGeneral').innerHTML=reportCard('التقرير العام',body);
