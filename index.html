@@ -6079,11 +6079,11 @@ function reportDateOk(v){
   if(!v)return false;
   const raw=String(v).trim().replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).slice(0,10);
   let m=raw.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/),key='';
-  if(m)key=\${m[1]}-\${String(Number(m[2])).padStart(2,'0')}-\${String(Number(m[3])).padStart(2,'0')};
+  if(m)key=m[1]+'-'+String(Number(m[2])).padStart(2,'0')+'-'+String(Number(m[3])).padStart(2,'0');
   else{
     m=raw.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
     if(!m)return false;
-    key=\${m[3]}-\${String(Number(m[2])).padStart(2,'0')}-\${String(Number(m[1])).padStart(2,'0')};
+    key=m[3]+'-'+String(Number(m[2])).padStart(2,'0')+'-'+String(Number(m[1])).padStart(2,'0');
   }
   return (!from||key>=from)&&(!to||key<=to);
 }
