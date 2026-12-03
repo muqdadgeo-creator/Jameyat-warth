@@ -3507,7 +3507,7 @@ function followupLatestReceivedProgram(code){
   });
   return matches.sort((a,b)=>followupDateValue(b.date)-followupDateValue(a.date)||Number(b.id||0)-Number(a.id||0))[0]||null;
 }
-function normalizeHelpType(value){const raw=String(value??'').trim();const key=raw.replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/\s+/g,' ').toLowerCase();const aliases={'مالية':'مالية','مساعدة مالية':'مالية','مالي':'مالية','طبية':'طبية','طبي':'طبية','معيشة':'معيشة','معيشيه':'معيشة','دراسية':'دراسية','دراسيه':'دراسية','اثاث':'أثاث','أثاث':'أثاث','باب رزق':'باب رزق','سكن':'سكن','زواج':'زواج','اخرى':'أخرى','أخرى':'أخرى','اخري':'أخرى'};return aliases[key]||raw||'غير محدد'}
+function normalizeHelpType(value){const raw=String(value??'').trim();const key=raw.replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/\s+/g,' ').toLowerCase();const aliases={'مالية':'مالية','مساعدة مالية':'مالية','مساعده ماليه':'مالية','مالي':'مالية','طبية':'طبية','طبي':'طبية','معيشة':'معيشة','معيشيه':'معيشة','دراسية':'دراسية','دراسيه':'دراسية','اثاث':'أثاث','أثاث':'أثاث','باب رزق':'باب رزق','سكن':'سكن','زواج':'زواج','اخرى':'أخرى','أخرى':'أخرى','اخري':'أخرى'};return aliases[key]||raw||'غير محدد'}
 function populateFamilyFollowupFilters(){
   const aid=document.getElementById('followupAidTypes');
   if(!aid)return;
