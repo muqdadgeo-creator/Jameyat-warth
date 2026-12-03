@@ -6174,11 +6174,31 @@ function renderGeneralReport(){
   const deviceRows=['ثلاجة','مجمدة','سبلت','مكيف','هيتر','كيزر'];
   const caseRows=['زواج','طبية','سكن','معيشية','دراسية','اخرى'];
 
+  // عدد العوائل المستفيدة ضمن فترة التقرير المحددة، بنفس مصادر وآلية بطاقة الرئيسية.
+  const reportBeneficiaryKeys=new Set();
+  const normalizeReportFamilyName=v=>String(v||'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/\\s+/g,' ').trim().toLowerCase();
+  const addReportBeneficiary=(code,name)=>{
+    let c=String(code??'').trim();
+    const n=normalizeReportFamilyName(name);
+    if(!c||c==='0'||c==='null'||c==='undefined'){
+      const matched=n&&families.filter(f=>!isHiddenRecord(f)).find(f=>normalizeReportFamilyName(f.head||f.n||f.name)===n);
+      if(matched)c=String(matched.c??matched.familyCode??'').trim();
+    }
+    if(c&&c!=='0'&&c!=='null'&&c!=='undefined')reportBeneficiaryKeys.add('code:'+c);
+    else if(n)reportBeneficiaryKeys.add('name:'+n);
+  };
+  hs.forEach(x=>addReportBeneficiary(x.familyCode??x.family_code,x.familyName??x.family_name));
+  programs.filter(p=>p&&!isHiddenRecord(p)&&reportDateOk(p.date)).forEach(p=>{
+    normalizeProgramFamilies(p).filter(v=>v.received).forEach(v=>addReportBeneficiary(v.familyCode,''));
+  });
+  inv.filter(x=>x&&x.move==='صادر'&&['جهاز','مواد'].includes(x.type)).forEach(x=>addReportBeneficiary(x.familyCode,x.beneficiary));
+  const reportBeneficiaryFamilies=reportBeneficiaryKeys.size;
+
   const reportPeriodText=((document.getElementById('reportFrom')?.value||'')||(document.getElementById('reportTo')?.value||''))?`${document.getElementById('reportFrom')?.value||'—'} إلى ${document.getElementById('reportTo')?.value||'—'}`:'كل الفترات';
   const body=`
     <div class="report-period-line"><span>فترة التقرير</span><b>${escapeHtml(reportPeriodText)}</b></div>
     <div class="report-detail-grid">
-      ${stat('عدد العوائل',families.filter(x=>!isHiddenRecord(x)).length)}
+      ${stat('عدد العوائل المستفيدة',reportBeneficiaryFamilies)}
       ${stat('عدد المناشدات المكتملة',aps.filter(x=>x.status==='مكتملة').length)}
       ${stat('التبرعات',moneyTotal(ds))}
       ${stat('تبرعات غير مستلمة',moneyTotal(un))}
