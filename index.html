@@ -5650,7 +5650,7 @@ let programSelectedFamilies=[];
 
 function warithBeneficiaryCount({helpsList=[],programsList=[],inventoryList=[],familiesList=[]}={}){
   const keys=new Set();
-  const normalizeName=v=>String(v||'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/\\s+/g,' ').trim().toLowerCase();
+  const normalizeName=v=>String(v||'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/\s+/g,' ').trim().toLowerCase();
   const visibleFamilies=(familiesList||[]).filter(x=>x&&!isHiddenRecord(x));
   const add=(code,name)=>{
     let c=String(code??'').trim();
@@ -6073,17 +6073,18 @@ function refreshAllViews(){renderFamilies();renderDonors();renderDonations();ren
 
 let activeReportTab='general';
 function reportDateOk(v){
-  if(!v)return true;
-  const raw=String(v).trim().replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).slice(0,10);
-  let m=raw.match(/^(\\d{4})[-/.](\\d{1,2})[-/.](\\d{1,2})$/),key='';
-  if(m)key=`${m[1]}-${String(Number(m[2])).padStart(2,'0')}-${String(Number(m[3])).padStart(2,'0')}`;
-  else{
-    m=raw.match(/^(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{4})$/);
-    if(!m)return false;
-    key=`${m[3]}-${String(Number(m[2])).padStart(2,'0')}-${String(Number(m[1])).padStart(2,'0')}`;
-  }
   const from=document.getElementById('reportFrom')?.value||'';
   const to=document.getElementById('reportTo')?.value||'';
+  if(!from&&!to)return true;
+  if(!v)return false;
+  const raw=String(v).trim().replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).slice(0,10);
+  let m=raw.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/),key='';
+  if(m)key=\${m[1]}-\${String(Number(m[2])).padStart(2,'0')}-\${String(Number(m[3])).padStart(2,'0')};
+  else{
+    m=raw.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+    if(!m)return false;
+    key=\${m[3]}-\${String(Number(m[2])).padStart(2,'0')}-\${String(Number(m[1])).padStart(2,'0')};
+  }
   return (!from||key>=from)&&(!to||key<=to);
 }
 function setDefaultReportDates(){const f=document.getElementById('reportFrom'),t=document.getElementById('reportTo');if(f?.value||t?.value)return;const now=new Date();const y=now.getFullYear(),m=String(now.getMonth()+1).padStart(2,'0'),d=String(now.getDate()).padStart(2,'0');if(f)f.value=`${y}-01-01`;if(t)t.value=`${y}-${m}-${d}`;}
