@@ -33,3 +33,40 @@
 #work-public-invite h2{font-size:20px;margin:0 0 8px;color:#0b5b4f}
 #work-public-invite .wc-public-submit{width:100%;margin-top:12px}
 @media(max-width:560px){#work-calendar .wc-grid{grid-template-columns:1fr}#work-calendar .wc-option-row{grid-template-columns:1fr 1fr}#work-calendar .wc-option-row .wc-remove-option{grid-column:1/-1}#work-calendar .wc-hours-row{grid-template-columns:1fr 70px 78px}}
+
+/* تحسينات روزنامة متابعة العمل */
+#work-calendar .top{margin-bottom:6px;padding-top:0}
+#work-calendar>.card{padding:8px;margin-bottom:0}
+#work-calendar>.card>.sub{margin-bottom:7px!important;font-size:10px}
+#work-calendar .wc-tabs{padding:0 0 8px;gap:6px}
+#work-calendar .wc-tab{padding:8px 11px;font-size:11px}
+#work-calendar .wc-option-row{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:9px;align-items:center;padding:9px}
+#work-calendar .wc-option-row .wc-field{margin:0}
+#work-calendar .wc-option-times{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#work-calendar .wc-option-times .wc-field{margin:0}
+#work-calendar .wc-days-summary{display:flex;align-items:center;justify-content:space-between;background:#f3f8f5;border-radius:9px;padding:9px 11px;margin:8px 0}
+#work-calendar .wc-days-summary span{font-weight:900;color:#0b5b4f;font-size:12px}
+#work-calendar .wc-day-card{background:#f8faf9;border:1px solid #e2ebe6;border-radius:10px;padding:9px 11px;margin:7px 0}
+#work-calendar .wc-day-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
+#work-calendar .wc-day-foot{display:flex;align-items:center;justify-content:space-between;margin-top:7px;padding-top:7px;border-top:1px solid #e6eeea;font-size:11px;color:#62786f}
+#work-calendar .wc-vote-check{display:flex;align-items:center;gap:5px;font-size:10px;color:#41675a}
+#work-calendar .wc-vote-area{margin-top:12px}
+#work-calendar .wc-request-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#work-calendar .wc-request-heading h3{flex:1}
+#work-calendar .wc-approved-day{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid #e5ede8}
+#work-calendar .wc-approved-day:last-of-type{border-bottom:0}
+#work-calendar .wc-hours-row{grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 0}
+#work-calendar .wc-hours-input,#work-calendar .wc-hours-note{grid-column:1/-1;display:grid;grid-template-columns:100px minmax(0,1fr);align-items:center;gap:8px}
+#work-calendar .wc-hours-input label,#work-calendar .wc-hours-note label{font-size:10px;color:#587267;font-weight:800}
+#work-calendar .wc-hours-input input,#work-calendar .wc-hours-note input{width:100%;min-width:0;border:1px solid #d7e2dc;border-radius:8px;padding:8px;font:inherit;font-size:11px}
+#work-calendar .wc-hour-detail{border:1px solid #e1eae5;border-radius:11px;padding:10px;margin:8px 0;background:#fff}
+#work-calendar .wc-hour-task{font-size:12px;font-weight:900;color:#31594d;margin-top:5px}
+#work-calendar .wc-hour-total{font-size:12px;font-weight:900;color:#0b5b4f;margin-top:5px}
+#work-calendar .wc-chip-muted{background:#fff0ef;color:#9a3932}
+@media(max-width:560px){
+ #work-calendar .wc-option-row{grid-template-columns:1fr 1fr;gap:6px}
+ #work-calendar .wc-option-row>.wc-field:first-child{grid-column:1/-1}
+ #work-calendar .wc-option-row .wc-option-times{grid-column:1/-1}
+ #work-calendar .wc-option-row .wc-remove-option{grid-column:1/-1;width:100%}
+ #work-calendar .wc-approved-day{align-items:flex-start}
+}
