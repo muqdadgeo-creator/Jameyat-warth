@@ -70,3 +70,16 @@
  #work-calendar .wc-option-row .wc-remove-option{grid-column:1/-1;width:100%}
  #work-calendar .wc-approved-day{align-items:flex-start}
 }
+
+/* نموذج الموعد: التاريخ في السطر الأول والوقت والحذف في السطر الثاني */
+#work-calendar .wc-option-row{display:block}
+#work-calendar .wc-option-row .wc-date-field{margin-bottom:7px}
+#work-calendar .wc-option-second-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+#work-calendar .wc-option-second-row .wc-option-times{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#work-calendar .wc-option-second-row .wc-field{margin:0}
+#work-calendar .wc-option-second-row .wc-remove-option{min-width:62px;height:37px}
+@media(max-width:560px){
+ #work-calendar .wc-option-second-row{grid-template-columns:minmax(0,1fr) auto;gap:6px}
+ #work-calendar .wc-option-second-row .wc-option-times{grid-template-columns:1fr 1fr}
+ #work-calendar .wc-option-second-row .wc-remove-option{grid-column:auto;width:auto}
+}
