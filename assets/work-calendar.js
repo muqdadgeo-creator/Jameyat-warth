@@ -109,7 +109,7 @@ window.wcCreateRequest=async()=>{
   if(mode==='selected'){
    const targets=selected.map(id=>({member_id:id,request_id:req.id,raw:token()}));
    const {error:te}=await sb.from('work_request_targets').insert(await Promise.all(targets.map(async x=>({member_id:x.member_id,request_id:x.request_id,invite_token_hash:await hash(x.raw)}))));
-   if(te)throw te;
+   if(te){await sb.from('work_requests').delete().eq('id',req.id);throw te}
    inviteLinks=targets.map(x=>{const m=wcMembers.find(y=>y.id===x.member_id);return {name:m?.full_name||'عضو',phone:m?.phone||'',url:locationUrl(x.raw)}});
   }else inviteLinks=[{name:'رابط الدعوة العام',phone:'',url:locationUrl(generalToken)}];
   out.innerHTML='<div class="wc-results"><b>تم نشر الطلب بنجاح ✓</b>'+inviteLinks.map(x=>'<div style="margin-top:8px"><b style="font-size:11px">'+esc(x.name)+'</b><div class="wc-link">'+esc(x.url)+'</div><button class="wc-btn secondary" data-url="'+esc(x.url)+'" data-title="'+esc(title)+'" onclick="wcShareButton(this)">مشاركة الدعوة عبر واتساب</button></div>').join('')+'</div>';
