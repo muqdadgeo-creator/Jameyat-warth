@@ -862,7 +862,8 @@ function selectWarithTheme(theme){applyWarithTheme(theme,true)}function openThem
 .inventory-custom-date-range input{width:100%;min-width:0;border:1px solid #dce7e2;border-radius:10px;background:var(--card,#fff);color:inherit;padding:8px 5px;font:inherit;font-size:10px}
 @media(max-width:380px){.inventory-movement-filters{grid-template-columns:minmax(0,1.15fr) minmax(0,.9fr) minmax(0,.9fr) 30px;gap:4px}.inventory-movement-filters select{font-size:9px;padding:5px 3px}.inventory-movement-filters .inventory-filter-reset{width:30px;min-width:30px}}
 @media(max-width:380px){.inventory-action-row{gap:5px}.inventory-action-row .inventory-move-btn{flex-basis:23%;font-size:10px}.inventory-action-row .inventory-search input{font-size:10px}}
-</style></head>
+</style><link rel="stylesheet" href="/assets/work-calendar.css?v=20261205-1">
+</head>
 <body>
 <div class="app">
 <header><button class="icon" onclick="openMenu()">☰</button><div class="logo"><img alt="شعار جمعية السيدة فاطمة عليها السلام الخيرية" src="assets/logo.png?v=20261020-1"/></div><div class="brand"><b>جمعية السيدة فاطمة عليها السلام الخيرية</b></div><div class="brand-slogan" role="note">خدمة الناس مسؤولية وأمانة</div><div class="notification-wrap" data-auth-only style="display:none"><button aria-label="الإشعارات" class="icon notification-bell" onclick="toggleNotifications()">🔔<span class="notification-count" id="notificationCount">0</span></button><div class="notification-panel" id="notificationPanel"><div class="notification-head"><div class="grow"><b>الإشعارات</b><div class="sub" id="notificationSummary">لا توجد إشعارات جديدة</div></div><button class="link" onclick="markAllNotificationsRead();event.stopPropagation()">تحديد الكل كمقروء</button></div><div id="notificationList"></div><div class="notification-actions"><button class="action" onclick="markAllNotificationsRead();toggleNotifications(false)">تمت القراءة</button><button class="action primary" onclick="requestNotificationPermission()">📱 تفعيل إشعارات الجهاز</button></div></div></div><div class="header-auth-wrap"><button aria-label="تسجيل الدخول" class="header-login-btn" id="headerLoginBtn" onclick="openLogin()" type="button">🔐 تسجيل الدخول</button><div class="header-current-user" id="headerCurrentUser" aria-live="polite"></div><button type="button" class="warith-sync-status" id="warithSyncStatus" data-state="busy" onclick="warithSyncManualRefresh()" title="اضغط لإعادة فحص المزامنة">فحص المزامنة…</button></div></header>
@@ -6865,7 +6866,6 @@ try{renderHomeDashboard();}catch(e){}
 </div>
 </section>
 
-<link rel="stylesheet" href="/assets/work-calendar.css?v=20261205-1">
 <script defer src="/assets/work-calendar.js?v=20261205-1"></script>
 </body>
 <script>
