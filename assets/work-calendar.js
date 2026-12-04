@@ -15,6 +15,7 @@ function setupPermissions(){
   if(typeof ROLE_PERMISSIONS!=='undefined'){
    ['مسؤول المالية والتبرعات','مسؤول العوائل والكشوفات','مسؤول المخزن','إدخال البيانات','مشاهد/قارئ'].forEach(r=>{if(Array.isArray(ROLE_PERMISSIONS[r])&&!ROLE_PERMISSIONS[r].includes('work-calendar'))ROLE_PERMISSIONS[r].push('work-calendar')});
   }
+  if(typeof window.applyPermissionVisibility==='function')window.applyPermissionVisibility();
  }catch(e){}
  const baseAccess=window.canAccessScreen;
  if(typeof baseAccess==='function'&&!baseAccess.__wcWrapped){
@@ -98,7 +99,7 @@ window.wcCreateRequest=async()=>{
   const optionData=rows.map(row=>{const date=row.querySelector('.wc-date').value,start=row.querySelector('.wc-start').value,end=row.querySelector('.wc-end').value;if(!date||!start||!end||end<=start)throw new Error('تحقق من تواريخ وأوقات المواعيد');const a=new Date(date+'T'+start+':00'),b=new Date(date+'T'+end+':00');b.setDate(b.getDate()+days-1);return {starts_at:a.toISOString(),ends_at:b.toISOString()}});
   const selected=mode==='selected'?[...document.querySelectorAll('#wc-targets input:checked')].map(x=>x.value):[];
   if(mode==='selected'&&!selected.length)throw new Error('اختر عضواً واحداً على الأقل');
-  const generalToken=mode==='all'?token():null; if(generalToken)localStorage.setItem('wc-invite-'+req?.id,generalToken);
+  const generalToken=mode==='all'?token():null;
   const {data:req,error}=await sb.from('work_requests').insert({title,location,description,required_people:people,duration_days:days,target_mode:mode,invite_token_hash:generalToken?await hash(generalToken):null}).select('id').single();
   if(error)throw error;
   if(generalToken)localStorage.setItem('wc-invite-'+req.id,generalToken);\n  const {error:oe}=await sb.from('work_request_options').insert(optionData.map(x=>({...x,request_id:req.id})));
