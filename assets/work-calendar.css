@@ -83,3 +83,8 @@
  #work-calendar .wc-option-second-row .wc-option-times{grid-template-columns:1fr 1fr}
  #work-calendar .wc-option-second-row .wc-remove-option{grid-column:auto;width:auto}
 }
+
+/* تقليل الفراغ أعلى صفحة الروزنامة فقط */
+#work-calendar{margin-top:-12px}
+#work-calendar .top{margin-top:0;margin-bottom:5px;padding-top:0}
+#work-calendar>.card{padding-top:7px}
