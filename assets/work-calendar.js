@@ -102,7 +102,8 @@ window.wcCreateRequest=async()=>{
   const generalToken=mode==='all'?token():null;
   const {data:req,error}=await sb.from('work_requests').insert({title,location,description,required_people:people,duration_days:days,target_mode:mode,invite_token_hash:generalToken?await hash(generalToken):null}).select('id').single();
   if(error)throw error;
-  if(generalToken)localStorage.setItem('wc-invite-'+req.id,generalToken);\n  const {error:oe}=await sb.from('work_request_options').insert(optionData.map(x=>({...x,request_id:req.id})));
+  if(generalToken)localStorage.setItem('wc-invite-'+req.id,generalToken);
+  const {error:oe}=await sb.from('work_request_options').insert(optionData.map(x=>({...x,request_id:req.id})));
   if(oe){await sb.from('work_requests').delete().eq('id',req.id);throw oe}
   let inviteLinks=[];
   if(mode==='selected'){
@@ -115,7 +116,8 @@ window.wcCreateRequest=async()=>{
  }catch(e){out.innerHTML='<p style="color:#a33;font-size:11px">'+esc(e.message||e)+'</p>'}
 };
 function locationUrl(t){return location.origin+location.pathname+'?workInvite='+encodeURIComponent(t)}
-window.wcShareButton=(el)=>window.wcShareLink(el.dataset.url,el.dataset.title);\nwindow.wcShareLink=(url,title)=>{const text='دعوة للمشاركة في '+title+' - يرجى اختيار المواعيد المناسبة: '+url;window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank','noopener')};
+window.wcShareButton=(el)=>window.wcShareLink(el.dataset.url,el.dataset.title);
+window.wcShareLink=(url,title)=>{const text='دعوة للمشاركة في '+title+' - يرجى اختيار المواعيد المناسبة: '+url;window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank','noopener')};
 window.wcCopyInvite=async(id)=>{const t=localStorage.getItem('wc-invite-'+id);if(!t)return alert('رابط الدعوة غير محفوظ على هذا الجهاز. استخدم الرابط الذي تم إنشاؤه عند نشر الطلب.');const url=locationUrl(t);try{await navigator.clipboard.writeText(url);alert('تم نسخ رابط الدعوة ✓')}catch(e){prompt('انسخ رابط الدعوة:',url)}};
 window.wcVote=async(id)=>{
  try{const sb=await db(),actor=await actorId(sb),chosen=[...document.querySelectorAll('input[name="wc-vote-'+id+'"]:checked')].map(x=>x.value);if(!chosen.length)throw new Error('اختر موعداً واحداً على الأقل');let q=await sb.from('work_responses').select('id').eq('request_id',id).eq('app_user_id',actor).maybeSingle();if(q.error)throw q.error;let responseId=q.data?.id;if(responseId){const u=await sb.from('work_responses').update({guest_name:window.currentUser?.()?.name||window.currentUser?.()?.display_name||'عضو مسجل',updated_at:new Date().toISOString()}).eq('id',responseId);if(u.error)throw u.error;const d=await sb.from('work_response_options').delete().eq('response_id',responseId);if(d.error)throw d.error}else{const ins=await sb.from('work_responses').insert({request_id:id,app_user_id:actor,guest_name:window.currentUser?.()?.name||window.currentUser?.()?.display_name||'عضو مسجل'}).select('id').single();if(ins.error)throw ins.error;responseId=ins.data.id}const add=await sb.from('work_response_options').insert(chosen.map(option_id=>({response_id:responseId,option_id})));if(add.error)throw add.error;alert('تم تسجيل المواعيد المناسبة لك ✓');window.renderWorkCalendar()}catch(e){alert(e.message||e)}
