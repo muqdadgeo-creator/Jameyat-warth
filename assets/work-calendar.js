@@ -101,7 +101,7 @@ window.wcToggleTargets=()=>{const el=$('wc-target-list');if(el)el.style.display=
 window.wcAddOption=()=>{
  const box=$('wc-option-list');if(!box)return;if(box.children.length>=60)return alert('الحد الأعلى 60 يوم عمل');
  const row=document.createElement('div');row.className='wc-option-row';
- row.innerHTML='<div class="wc-field"><label>اليوم والتاريخ</label><input type="date" class="wc-date" required></div><div class="wc-option-times"><div class="wc-field"><label>من</label><input type="time" class="wc-start" value="09:00" required></div><div class="wc-field"><label>إلى</label><input type="time" class="wc-end" value="13:00" required></div></div><button type="button" class="wc-btn danger wc-remove-option" onclick="this.parentElement.remove();wcUpdateDayCount()">حذف اليوم</button>';
+ row.innerHTML='<div class="wc-field wc-date-field"><label>اليوم والتاريخ</label><input type="date" class="wc-date" required></div><div class="wc-option-second-row"><div class="wc-option-times"><div class="wc-field"><label>من</label><input type="time" class="wc-start" value="09:00" required></div><div class="wc-field"><label>إلى</label><input type="time" class="wc-end" value="13:00" required></div></div><button type="button" class="wc-btn danger wc-remove-option" onclick="this.parentElement.parentElement.remove();wcUpdateDayCount()">حذف</button></div>';
  box.appendChild(row);wcUpdateDayCount();
 };
 window.wcUpdateDayCount=()=>{const n=$('wc-option-list')?.children.length||0;const el=$('wc-day-count');if(el)el.textContent=n+' '+(n===1?'يوم':n===2?'يومان':'أيام')};
