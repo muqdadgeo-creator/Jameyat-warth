@@ -15,7 +15,7 @@ function setupPermissions(){
   if(typeof ROLE_PERMISSIONS!=='undefined'){
    ['مسؤول المالية والتبرعات','مسؤول العوائل والكشوفات','مسؤول المخزن','إدخال البيانات','مشاهد/قارئ'].forEach(r=>{if(Array.isArray(ROLE_PERMISSIONS[r])&&!ROLE_PERMISSIONS[r].includes('work-calendar'))ROLE_PERMISSIONS[r].push('work-calendar')});
   }
-  if(typeof window.applyPermissionVisibility==='function')window.applyPermissionVisibility();
+  if(typeof window.applyPermissionUI==='function')window.applyPermissionUI();
  }catch(e){}
  const baseAccess=window.canAccessScreen;
  if(typeof baseAccess==='function'&&!baseAccess.__wcWrapped){
