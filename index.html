@@ -6954,6 +6954,49 @@ function openHomeAppealDonation(id){const a=appeals.find(x=>Number(x.id)===Numbe
 function homeTrendMonthValue(d){
   return String(d.getFullYear())+'-'+String(d.getMonth()+1).padStart(2,'0');
 }
+function homeRecordMonthValue(value){
+  if(!value)return '';
+  const raw=String(value).trim().replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).slice(0,10);
+  let m=raw.match(/^(\\d{4})[-/.](\\d{1,2})[-/.](\\d{1,2})$/);
+  let year,month,day;
+  if(m){year=Number(m[1]);month=Number(m[2]);day=Number(m[3]);}
+  else{
+    m=raw.match(/^(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{4})$/);
+    if(!m)return '';
+    day=Number(m[1]);month=Number(m[2]);year=Number(m[3]);
+  }
+  if(!year||month<1||month>12||day<1||day>31)return '';
+  return String(year)+'-'+String(month).padStart(2,'0');
+}
+function buildHomeTrendsFromLocalData(fromMonth,toMonth){
+  const months=[];
+  const startParts=fromMonth.split('-').map(Number),endParts=toMonth.split('-').map(Number);
+  const cursor=new Date(startParts[0],startParts[1]-1,1);
+  const end=new Date(endParts[0],endParts[1]-1,1);
+  while(cursor<=end&&months.length<60){
+    months.push(homeTrendMonthValue(cursor));
+    cursor.setMonth(cursor.getMonth()+1);
+  }
+  const visibleFamilies=(Array.isArray(families)?families:[]).filter(x=>x&&!isHiddenRecord(x));
+  const aidAmount=x=>{
+    const raw=String(x?.amount??0).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[٬,،]/g,'').replace(/[^0-9.\\-]/g,'').trim();
+    return Number(raw)||0;
+  };
+  return months.map(month=>{
+    const inMonth=x=>homeRecordMonthValue(x?.date)===month;
+    const monthlyHelps=(Array.isArray(helps)?helps:[]).filter(x=>x&&!isHiddenRecord(x)&&inMonth(x));
+    const monthlyExpenses=(Array.isArray(expenses)?expenses:[]).filter(x=>x&&!isHiddenRecord(x)&&inMonth(x));
+    const monthlyPrograms=(Array.isArray(programs)?programs:[]).filter(x=>x&&!isHiddenRecord(x)&&inMonth(x));
+    const monthlyInventory=(Array.isArray(inventoryMovements)?inventoryMovements:[]).filter(x=>x&&!isHiddenRecord(x)&&x.move==='صادر'&&['جهاز','مواد'].includes(x.type)&&inMonth(x));
+    const monthlyAppeals=(Array.isArray(appeals)?appeals:[]).filter(x=>x&&!isHiddenRecord(x)&&inMonth(x));
+    return {
+      month,
+      financialAid:monthlyHelps.reduce((n,x)=>n+aidAmount(x),0)+monthlyExpenses.reduce((n,x)=>n+aidAmount(x),0),
+      beneficiaries:warithBeneficiaryCount({helpsList:monthlyHelps,programsList:monthlyPrograms,inventoryList:monthlyInventory,familiesList:visibleFamilies}),
+      appealsDone:monthlyAppeals.filter(x=>x.status==='مكتملة').length
+    };
+  });
+}
 function homeTrendPeriodChanged(){
   const mode=document.getElementById('homeTrendPeriod')?.value||'6';
   const from=document.getElementById('homeTrendFrom'),to=document.getElementById('homeTrendTo');
@@ -6993,6 +7036,14 @@ async function loadHomeDashboardTrends(){
         await warithSyncFlush();
         if(warithSyncPending.size)throw new Error('توجد سجلات لم تكتمل مزامنتها؛ لم نعرض أرقاماً تاريخية قد تكون ناقصة. تحقق من حالة المزامنة ثم أعد المحاولة.');
       }
+    }
+    // للمستخدم المسجل: استخدم نفس المصفوفات المحلية التي تعتمد عليها بطاقات وتقارير النظام،
+    // حتى لا تختلف الأرقام بسبب تأخر مزامنة client_sync_records.
+    if(warithHasSignedInUser()){
+      const localRows=buildHomeTrendsFromLocalData(fromMonth,toMonth);
+      window.warithPublicDashboardTrends=localRows;
+      renderHomeTrends(localRows);
+      return;
     }
     const {data,error}=await sb.rpc('get_public_dashboard_trends',{p_from:fromDate,p_to:toDate});
     if(error)throw error;
