@@ -7118,14 +7118,14 @@ function renderHomeTrends(rows){
   list.forEach(row=>{
     const month=String(row?.month||'');
     const year=month.slice(0,4);
-    if(!/^\\d{4}$/.test(year))return;
+    if(!/^\d{4}$/.test(year))return;
     if(!groups[year])groups[year]=[];
     groups[year].push(row);
   });
   const fromMonth=document.getElementById('homeTrendFrom')?.value||'';
   const toMonth=document.getElementById('homeTrendTo')?.value||'';
   let years=Object.keys(groups).sort();
-  if(/^\\d{4}-\\d{2}$/.test(fromMonth)&&/^\\d{4}-\\d{2}$/.test(toMonth)){
+  if(/^\d{4}-\d{2}$/.test(fromMonth)&&/^\d{4}-\d{2}$/.test(toMonth)){
     const first=Number(fromMonth.slice(0,4)),last=Number(toMonth.slice(0,4));
     if(last>=first&&last-first<=20)years=Array.from({length:last-first+1},(_,i)=>String(first+i));
   }
