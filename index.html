@@ -935,7 +935,15 @@ function selectWarithTheme(theme){applyWarithTheme(theme,true)}function openThem
 </div>
 </div>
 <section class="home-trends" id="homeDashboardTrends" aria-label="المؤشرات الشهرية">
-<div class="home-trends-title">📈 مؤشرات الأداء – آخر 6 أشهر</div>
+<div class="home-trends-title">📈 مؤشرات الأداء</div>
+<div class="home-trends-filter" style="display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:0 0 12px;padding:10px;background:#fff;border:1px solid #e3ebe8;border-radius:12px">
+  <select id="homeTrendPeriod" class="forminput" style="flex:1;min-width:125px;margin:0" onchange="homeTrendPeriodChanged()">
+    <option value="month">هذا الشهر</option><option value="3">آخر 3 أشهر</option><option value="6" selected>آخر 6 أشهر</option><option value="year">هذه السنة</option><option value="custom">فترة مخصصة</option>
+  </select>
+  <input id="homeTrendFrom" class="forminput" type="month" aria-label="من شهر" style="display:none;flex:1;min-width:125px;margin:0"/>
+  <input id="homeTrendTo" class="forminput" type="month" aria-label="إلى شهر" style="display:none;flex:1;min-width:125px;margin:0"/>
+  <button class="action primary" type="button" style="flex:0 0 auto;margin:0" onclick="loadHomeDashboardTrends(true)">تطبيق</button>
+</div>
 <div class="home-trend-card"><h3>المساعدات المالية</h3><div class="home-trend-sub">المساعدات والمصروفات المسجلة · دينار عراقي</div><div id="homeTrendFinancial"></div></div>
 <div class="home-trend-card"><h3>العوائل المستفيدة</h3><div class="home-trend-sub">عدد المستفيدين الفعليين بعد دمج التكرار</div><div id="homeTrendBeneficiaries"></div></div>
 <div class="home-trend-card"><h3>المناشدات المكتملة</h3><div class="home-trend-sub">حسب شهر تسجيل المناشدة وحالتها المكتملة</div><div id="homeTrendAppeals"></div></div>
@@ -6939,6 +6947,49 @@ try{renderHomeDashboard();}catch(e){console.error('تعذر عرض لوحة ال
 */
 function warithHasSignedInUser(){try{return !!(typeof currentUser==='function'&&currentUser())}catch(e){return false}}
 function openHomeAppealDonation(id){const a=appeals.find(x=>Number(x.id)===Number(id))||(window.warithPublicAppeals||[]).find(x=>Number(x.id)===Number(id));if(a)donateToAppeal(a)}
+function homeTrendMonthValue(d){
+  return String(d.getFullYear())+'-'+String(d.getMonth()+1).padStart(2,'0');
+}
+function homeTrendPeriodChanged(){
+  const mode=document.getElementById('homeTrendPeriod')?.value||'6';
+  const from=document.getElementById('homeTrendFrom'),to=document.getElementById('homeTrendTo');
+  if(from)from.style.display=mode==='custom'?'block':'none';
+  if(to)to.style.display=mode==='custom'?'block':'none';
+}
+async function loadHomeDashboardTrends(){
+  const mode=document.getElementById('homeTrendPeriod')?.value||'6';
+  const now=new Date();
+  let fromMonth,toMonth=homeTrendMonthValue(now);
+  if(mode==='month')fromMonth=toMonth;
+  else if(mode==='year')fromMonth=String(now.getFullYear())+'-01';
+  else if(mode==='custom'){
+    fromMonth=document.getElementById('homeTrendFrom')?.value||toMonth;
+    toMonth=document.getElementById('homeTrendTo')?.value||toMonth;
+    if(fromMonth>toMonth){const swap=fromMonth;fromMonth=toMonth;toMonth=swap;}
+  }else{
+    const count=Math.max(1,Math.min(60,Number(mode)||6));
+    const start=new Date(now.getFullYear(),now.getMonth()-count+1,1);
+    fromMonth=homeTrendMonthValue(start);
+  }
+  const fromDate=fromMonth+'-01';
+  const endParts=toMonth.split('-').map(Number);
+  const toDate=new Date(endParts[0],endParts[1],0).getFullYear()+'-'+String(endParts[1]).padStart(2,'0')+'-'+String(new Date(endParts[0],endParts[1],0).getDate()).padStart(2,'0');
+  const fromInput=document.getElementById('homeTrendFrom'),toInput=document.getElementById('homeTrendTo');
+  if(mode!=='custom'){
+    if(fromInput)fromInput.value=fromMonth;
+    if(toInput)toInput.value=toMonth;
+  }
+  try{
+    const sb=await window.warithSupabaseReady;if(!sb)throw new Error('عميل السحابة غير جاهز');
+    const {data,error}=await sb.rpc('get_public_dashboard_trends',{p_from:fromDate,p_to:toDate});
+    if(error)throw error;
+    window.warithPublicDashboardTrends=Array.isArray(data)?data:[];
+    renderHomeTrends(window.warithPublicDashboardTrends);
+  }catch(e){
+    console.warn('Dashboard trends unavailable:',e);
+    renderHomeTrends([]);
+  }
+}
 function renderHomeTrends(rows){
   const list=Array.isArray(rows)?rows:[];
   const specs=[
@@ -6956,7 +7007,7 @@ function renderHomeTrends(rows){
     const points=values.map((v,i)=>x(i)+','+y(v)).join(' ');
     const grid=[0,.5,1].map(k=>'<line class="home-trend-gridline" x1="'+left+'" y1="'+(bottom-k*(bottom-top))+'" x2="'+right+'" y2="'+(bottom-k*(bottom-top))+'"/>').join('');
     const dots=values.map((v,i)=>'<circle class="home-trend-point" cx="'+x(i)+'" cy="'+y(v)+'" r="4.5" fill="'+spec.color+'"/><text class="home-trend-value" x="'+x(i)+'" y="'+Math.max(13,y(v)-10)+'">'+spec.format(v)+'</text>').join('');
-    const labels=list.map((v,i)=>'<text class="home-trend-label" x="'+x(i)+'" y="184">'+escapeHtml(String(v.month||'').slice(5)+'/'+String(v.month||'').slice(2,4))+'</text>').join('');
+    const labels=list.map((v,i)=>'<text class="home-trend-label" x="'+x(i)+'" y="184">'+escapeHtml(String(v.month||'').slice(5)+'/'+String(v.month||'').slice(0,4))+'</text>').join('');
     host.innerHTML='<svg class="home-trend-svg" viewBox="0 0 600 198" role="img" aria-label="'+escapeHtml(spec.key)+'"><line class="home-trend-gridline" x1="'+left+'" y1="'+top+'" x2="'+left+'" y2="'+bottom+'"/>'+grid+'<polyline class="home-trend-line" stroke="'+spec.color+'" points="'+points+'"/>'+dots+labels+'</svg>';
   });
 }
@@ -6992,12 +7043,7 @@ async function initWarithPublicDashboard(){
     const {data:sessionData,error:sessionError}=await sb.auth.getSession();if(sessionError)throw sessionError;
     signedIn=!!(sessionData?.session?.user&&warithHasSignedInUser());
     const {data,error}=await sb.rpc('get_public_dashboard');if(error)throw error;
-    try{
-      const {data:trendData,error:trendError}=await sb.rpc('get_public_dashboard_trends');
-      if(trendError)throw trendError;
-      window.warithPublicDashboardTrends=Array.isArray(trendData)?trendData:[];
-      renderHomeTrends(window.warithPublicDashboardTrends);
-    }catch(trendError){console.warn('Dashboard trends unavailable:',trendError);renderHomeTrends([])}
+    await loadHomeDashboardTrends();
     if(!data||typeof data!=='object')throw new Error('لم تصل بيانات العرض العام');
     /* الشريط المتحرك يُحدّث من مصدر عام مستقل، بلا اعتماد على جلسة الدخول أو صلاحيات الأقسام. */
     refreshWarithPublicTicker();
