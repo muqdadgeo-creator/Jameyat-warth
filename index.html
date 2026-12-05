@@ -9,7 +9,7 @@
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#0b5b4f" name="theme-color"/>
 <title>جمعية السيدة فاطمة عليها السلام الخيرية</title>
-<script>(()=>{try{const v='fatima-v-20261206-auth-sync-01';if(localStorage.getItem('warith_app_cache_version')!==v){localStorage.setItem('warith_app_cache_version',v);if('caches'in window)caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))));}}catch(e){}})();</script>
+<script>(()=>{try{const v='fatima-v-20261206-annual-trend-tree-01';if(localStorage.getItem('warith_app_cache_version')!==v){localStorage.setItem('warith_app_cache_version',v);if('caches'in window)caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))));}}catch(e){}})();</script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;background:#f3f6f5;color:#193a33;font-family:Tahoma,Arial,sans-serif}
 body{min-height:100vh}.app{max-width:520px;min-height:100vh;margin:auto;background:#f3f6f5}
@@ -206,6 +206,16 @@ textarea.forminput{height:80px;resize:vertical}
 .home-trend-label{font-size:10px;fill:var(--muted,#71857f);text-anchor:middle}
 .home-trend-value{font-size:10px;fill:var(--text,#34564e);text-anchor:middle;font-weight:800}
 .home-trend-empty{font-size:11px;color:var(--muted,#7a8985);text-align:center;padding:18px 5px}
+.home-trend-year-tree{display:grid;gap:5px;margin-top:8px}
+.home-trend-year-node{border:1px solid var(--border,#e3ebe8);border-radius:9px;overflow:hidden;background:var(--card,#fff)}
+.home-trend-year-toggle{width:100%;display:flex;align-items:center;gap:9px;border:0;background:#f5f8f7;color:var(--text,#24473f);padding:10px 11px;font:inherit;text-align:right;cursor:pointer}
+.home-trend-year-toggle.active{background:#eaf4f0}
+.home-trend-year-name{font-size:11px;font-weight:900}
+.home-trend-year-total{margin-right:auto;font-size:10px;font-weight:800;color:var(--text,#34564e);direction:ltr}
+.home-trend-year-chevron{font-size:15px;color:var(--muted,#71857f)}
+.home-trend-month-branch{padding:7px 5px 2px;background:#fff;border-top:1px solid var(--border,#e6ece9)}
+.home-trend-month-branch .home-trend-svg{max-width:100%}
+
 
 .home-monthly-aid-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
 .home-monthly-aid-pair>.home-card{min-width:0}
@@ -7059,6 +7069,29 @@ async function loadHomeDashboardTrends(){
     });
   }
 }
+function renderHomeTrendSvg(rows,spec,labelMode){
+  const list=Array.isArray(rows)?rows:[];
+  if(!list.length)return '<div class="home-trend-empty">لا تتوفر بيانات لهذه الفترة</div>';
+  const values=list.map(x=>Math.max(0,Number(x?.[spec.key])||0));
+  const max=Math.max(...values,1),left=34,right=566,top=22,bottom=158;
+  const x=i=>left+(list.length===1?0:i*(right-left)/(list.length-1));
+  const y=v=>bottom-(v/max)*(bottom-top);
+  const points=values.map((v,i)=>x(i)+','+y(v)).join(' ');
+  const grid=[0,.5,1].map(k=>'<line class="home-trend-gridline" x1="'+left+'" y1="'+(bottom-k*(bottom-top))+'" x2="'+right+'" y2="'+(bottom-k*(bottom-top))+'"/>').join('');
+  const dots=values.map((v,i)=>'<circle class="home-trend-point" cx="'+x(i)+'" cy="'+y(v)+'" r="4.5" fill="'+spec.color+'"/><text class="home-trend-value" x="'+x(i)+'" y="'+Math.max(13,y(v)-10)+'">'+spec.format(v)+'</text>').join('');
+  const monthNames=['كانون 2','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين 1','تشرين 2','كانون 1'];
+  const labels=list.map((v,i)=>{
+    const raw=String(v.month||'');
+    const label=labelMode==='year'?String(v.year||raw.slice(0,4)):monthNames[Math.max(0,Math.min(11,Number(raw.slice(5,7))-1))]||raw.slice(5);
+    return '<text class="home-trend-label" x="'+x(i)+'" y="184">'+escapeHtml(label)+'</text>';
+  }).join('');
+  return '<svg class="home-trend-svg" viewBox="0 0 600 198" role="img" aria-label="'+escapeHtml(spec.key)+'"><line class="home-trend-gridline" x1="'+left+'" y1="'+top+'" x2="'+left+'" y2="'+bottom+'"/>'+grid+'<polyline class="home-trend-line" stroke="'+spec.color+'" points="'+points+'"/>'+dots+labels+'</svg>';
+}
+function toggleHomeTrendYear(year){
+  if(!window.warithExpandedTrendYears)window.warithExpandedTrendYears={};
+  window.warithExpandedTrendYears[year]=!window.warithExpandedTrendYears[year];
+  renderHomeTrends(window.warithPublicDashboardTrends||[]);
+}
 function renderHomeTrends(rows){
   const list=Array.isArray(rows)?rows:[];
   const specs=[
@@ -7066,18 +7099,43 @@ function renderHomeTrends(rows){
     {id:'homeTrendBeneficiaries',key:'beneficiaries',color:'#3679bd',format:v=>Number(v||0).toLocaleString('en-US')},
     {id:'homeTrendAppeals',key:'appealsDone',color:'#bd7b32',format:v=>Number(v||0).toLocaleString('en-US')}
   ];
+  const groups={};
+  list.forEach(row=>{
+    const month=String(row?.month||'');
+    const year=month.slice(0,4);
+    if(!/^\\d{4}$/.test(year))return;
+    if(!groups[year])groups[year]=[];
+    groups[year].push(row);
+  });
+  const years=Object.keys(groups).sort();
+  const isMultiYear=years.length>1;
   specs.forEach(spec=>{
     const host=document.getElementById(spec.id);if(!host)return;
     if(!list.length){host.innerHTML='<div class="home-trend-empty">لا تتوفر بيانات تاريخية حالياً</div>';return}
-    const values=list.map(x=>Math.max(0,Number(x?.[spec.key])||0));
-    const max=Math.max(...values,1),left=34,right=566,top=22,bottom=158;
-    const x=i=>left+(list.length===1?0:i*(right-left)/(list.length-1));
-    const y=v=>bottom-(v/max)*(bottom-top);
-    const points=values.map((v,i)=>x(i)+','+y(v)).join(' ');
-    const grid=[0,.5,1].map(k=>'<line class="home-trend-gridline" x1="'+left+'" y1="'+(bottom-k*(bottom-top))+'" x2="'+right+'" y2="'+(bottom-k*(bottom-top))+'"/>').join('');
-    const dots=values.map((v,i)=>'<circle class="home-trend-point" cx="'+x(i)+'" cy="'+y(v)+'" r="4.5" fill="'+spec.color+'"/><text class="home-trend-value" x="'+x(i)+'" y="'+Math.max(13,y(v)-10)+'">'+spec.format(v)+'</text>').join('');
-    const labels=list.map((v,i)=>'<text class="home-trend-label" x="'+x(i)+'" y="184">'+escapeHtml(String(v.month||'').slice(5)+'/'+String(v.month||'').slice(0,4))+'</text>').join('');
-    host.innerHTML='<svg class="home-trend-svg" viewBox="0 0 600 198" role="img" aria-label="'+escapeHtml(spec.key)+'"><line class="home-trend-gridline" x1="'+left+'" y1="'+top+'" x2="'+left+'" y2="'+bottom+'"/>'+grid+'<polyline class="home-trend-line" stroke="'+spec.color+'" points="'+points+'"/>'+dots+labels+'</svg>';
+    if(!isMultiYear){
+      host.innerHTML=renderHomeTrendSvg(list,spec,'month');
+      return;
+    }
+    const annualRows=years.map(year=>{
+      const months=groups[year];
+      return {year,month:year,[spec.key]:months.reduce((sum,row)=>sum+Math.max(0,Number(row?.[spec.key])||0),0)};
+    });
+    let html='<div class="home-trend-sub">عرض سنوي؛ اضغط على السنة لعرض أشهرها ضمن الفترة المحددة</div>';
+    html+=renderHomeTrendSvg(annualRows,spec,'year');
+    html+='<div class="home-trend-year-tree">';
+    years.forEach(year=>{
+      const expanded=!!window.warithExpandedTrendYears?.[year];
+      const annualValue=annualRows.find(x=>x.year===year)?.[spec.key]||0;
+      html+='<div class="home-trend-year-node">';
+      html+='<button type="button" class="home-trend-year-toggle'+(expanded?' active':'')+'" aria-expanded="'+(expanded?'true':'false')+'" onclick="toggleHomeTrendYear(\''+year+'\')"><span class="home-trend-year-name">'+year+'</span><span class="home-trend-year-total">'+spec.format(annualValue)+'</span><span class="home-trend-year-chevron">'+(expanded?'▾':'▸')+'</span></button>';
+      if(expanded){
+        html+='<div class="home-trend-month-branch">'+renderHomeTrendSvg(groups[year],spec,'month')+'</div>';
+      }
+      html+='</div>';
+    });
+    html+='</div>';
+    if(spec.key==='beneficiaries')html+='<div class="home-trend-sub">المجموع السنوي هنا هو مجموع أعداد المستفيدين لكل شهر، وقد تُحتسب العائلة مجدداً إذا استفادت في شهر آخر</div>';
+    host.innerHTML=html;
   });
 }
 function renderWarithPublicDashboardLoading(){
