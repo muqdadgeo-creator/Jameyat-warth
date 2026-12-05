@@ -7129,6 +7129,7 @@ function renderHomeTrends(rows){
     const first=Number(fromMonth.slice(0,4)),last=Number(toMonth.slice(0,4));
     if(last>=first&&last-first<=20)years=Array.from({length:last-first+1},(_,i)=>String(first+i));
   }
+  years.forEach(year=>{if(!groups[year])groups[year]=[]});
   const isMultiYear=years.length>1;
   specs.forEach(spec=>{
     const host=document.getElementById(spec.id);if(!host)return;
@@ -7138,8 +7139,7 @@ function renderHomeTrends(rows){
       return {year,month:year,[spec.key]:months.reduce((sum,row)=>sum+Math.max(0,Number(row?.[spec.key])||0),0)};
     });
     const selectedYear=window.warithSelectedTrendYears?.[spec.key];
-    if(selectedYear&&groups[selectedYear]){
-      const monthNames=['كانون 2','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين 1','تشرين 2','كانون 1'];
+    if(selectedYear&&years.includes(String(selectedYear))){
       const monthlyRows=[];
       for(let m=1;m<=12;m++){
         const month=selectedYear+'-'+String(m).padStart(2,'0');
