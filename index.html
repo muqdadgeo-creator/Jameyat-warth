@@ -5686,8 +5686,12 @@ function warithBeneficiaryCount({helpsList=[],programsList=[],inventoryList=[],f
     let c=String(code??'').trim();
     const n=normalizeName(name);
     if(!c||c==='0'||c==='null'||c==='undefined'){
-      const matched=n&&visibleFamilies.find(f=>normalizeName(f.head||f.n||f.name)===n);
-      if(matched)c=String(matched.c??matched.familyCode??'').trim();
+      const matchedCode=n?visibleFamilies
+        .filter(f=>normalizeName(f.head||f.n||f.name)===n)
+        .map(f=>String(f.c??f.familyCode??f.family_code??'').trim())
+        .filter(v=>v&&v!=='0'&&v!=='null'&&v!=='undefined')
+        .sort((a,b)=>a<b?-1:a>b?1:0)[0]:'';
+      if(matchedCode)c=matchedCode;
     }
     if(c&&c!=='0'&&c!=='null'&&c!=='undefined')keys.add('code:'+c);
     else if(n)keys.add('name:'+n);
