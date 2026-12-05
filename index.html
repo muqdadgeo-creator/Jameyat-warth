@@ -7334,6 +7334,53 @@ async function warithSyncFetchEntityRows(entity){
   }
   return allRows;
 }
+let warithInventoryRefreshPromise=null;
+async function warithSyncRefreshInventoryFromCloud(){
+  if(!warithSyncReady||!window.warithSupabase||!navigator.onLine||!warithHasSignedInUser())return false;
+  if(warithSyncPulling)return false;
+  if(warithInventoryRefreshPromise)return warithInventoryRefreshPromise;
+  warithInventoryRefreshPromise=(async()=>{
+    warithSyncPulling=true;
+    try{
+      const rows=await warithSyncFetchEntityRows('inventory');
+      const remote=new Map(rows.filter(r=>r?.record_key).map(r=>[String(r.record_key),r]));
+      const local=Array.isArray(inventoryMovements)?inventoryMovements:[];
+      const localMap=new Map(local.filter(x=>x&&typeof x==='object').map(x=>[String(x?.id??''),x]));
+      const merged=[];
+      let needsPush=false;
+      for(const [key,item] of localMap){
+        const row=remote.get(key);
+        if(!row){merged.push(item);needsPush=true;continue}
+        if(row.deleted)continue;
+        if(!row.data){merged.push(item);needsPush=true;continue}
+        const localTs=Date.parse(item.updatedAt||item.updated_at||item.createdAt||0)||0;
+        const cloudTs=Date.parse(row.data.updatedAt||row.data.updated_at||row.updated_at||0)||0;
+        if(cloudTs>=localTs)merged.push(warithSyncNormalizeRemoteData('inventory',row.data));
+        else{merged.push(item);needsPush=true}
+      }
+      for(const [key,row] of remote){
+        if(row.deleted||!row.data||localMap.has(key))continue;
+        merged.push(warithSyncNormalizeRemoteData('inventory',row.data));
+      }
+      warithSyncSetArray('inventory',merged);
+      warithSyncLocalSet(warithSyncCfg('inventory'),merged);
+      warithSyncShadow.inventory=new Map([...remote.entries()].map(([key,row])=>[key,row.deleted?{__warithDeleted:true,updatedAt:row.updated_at}:row.data]).filter(([key,value])=>key&&value));
+      if(needsPush)warithSyncPending.add('inventory');
+      warithSyncEntityStatus.inventory={ok:true,count:rows.length,at:new Date().toISOString()};
+      return true;
+    }catch(e){
+      warithSyncEntityStatus.inventory={ok:false,error:String(e?.message||e),at:new Date().toISOString()};
+      console.warn('Warith inventory cloud refresh failed:',e);
+      return false;
+    }finally{
+      warithSyncPulling=false;
+      warithInventoryRefreshPromise=null;
+      warithSyncRefreshUI('inventory');
+      if(warithSyncPending.has('inventory'))warithSyncFlushSoon();
+    }
+  })();
+  return warithInventoryRefreshPromise;
+}
 async function warithSyncPullAll(){if(!window.warithSupabase||warithSyncPulling)return;warithSyncPulling=true;let failed=false,loaded=0;const failedEntities=[];warithSyncLastError='';warithSyncSetStatus('جارِ سحب البيانات بالتوازي…','busy');try{const configs=Object.values(WARITH_SYNC_CONFIG);const results=await Promise.all(configs.map(async cfg=>{try{const allRows=await warithSyncFetchEntityRows(cfg.entity);const remote=new Map(allRows.filter(r=>r.record_key).map(r=>[String(r.record_key),r]));const local=Array.isArray(warithSyncArray(cfg.entity))?warithSyncArray(cfg.entity):[],merged=[],localMap=new Map(local.filter(x=>x&&typeof x==='object').map(x=>[cfg.id(x),x]));let needsPush=false;for(const [key,item] of localMap){const rr=remote.get(String(key));if(!rr){merged.push(item);needsPush=true;continue}if(rr.deleted)continue;if(!rr.data){merged.push(item);needsPush=true;continue}const lu=Date.parse(item.updatedAt||item.updated_at||item.createdAt||0)||0,ru=Date.parse(rr.data?.updatedAt||rr.data?.updated_at||rr.updated_at||0)||0;if(ru>lu)merged.push(warithSyncNormalizeRemoteData(cfg.entity,rr.data));else{merged.push(item);if(lu>ru)needsPush=true}}for(const [key,rr] of remote){if(rr.deleted||!rr.data||localMap.has(key))continue;merged.push(warithSyncNormalizeRemoteData(cfg.entity,rr.data))}warithSyncSetArray(cfg.entity,merged);warithSyncLocalSet(cfg,merged);warithSyncShadow[cfg.entity]=new Map([...remote.entries()].filter(([_,rr])=>rr.data||rr.deleted).map(([key,rr])=>[String(key),rr.deleted?{__warithDeleted:true,updatedAt:rr.updated_at}:rr.data]));if(warithSyncDeleted[cfg.entity]?.size)needsPush=true;if(needsPush)warithSyncPending.add(cfg.entity);warithSyncEntityStatus[cfg.entity]={ok:true,count:allRows.length,at:new Date().toISOString()};return{ok:true,entity:cfg.entity}}catch(e){const msg=String(e?.message||e||'خطأ غير معروف');warithSyncEntityStatus[cfg.entity]={ok:false,error:msg,at:new Date().toISOString()};console.warn('Warith cloud sync entity failed:',cfg.entity,e);return{ok:false,entity:cfg.entity,error:msg}}}));for(const result of results){if(result.ok){loaded++;warithSyncRefreshUI(result.entity)}else{failed=true;failedEntities.push(result.entity);warithSyncLastError+=(warithSyncLastError?'; ':'')+result.entity+': '+result.error}}if(loaded>0)warithSyncReady=true;if(failed){warithSyncSetStatus('مزامنة جزئية '+loaded+'/'+configs.length+' ⚠','error','تعذر تحميل: '+failedEntities.join('، ')+' — '+warithSyncLastError);setTimeout(()=>{if(navigator.onLine)initWarithCloudSync()},3000)}else if(loaded===configs.length){warithSyncLastSuccess=Date.now();warithSyncSetStatus('متصل بالسحابة ✓','ok','تم تحميل الأقسام بالتوازي. اضغط هنا لإعادة الفحص.')}else{warithSyncSetStatus('المزامنة لم تكتمل ⚠','error',warithSyncLastError||'لم يتم تحميل بيانات من السحابة')}}finally{warithSyncPulling=false}}
 function warithSyncApplyRealtime(payload){if(!warithSyncReady)return;const entity=payload?.new?.entity||payload?.old?.entity,cfg=warithSyncCfg(entity);if(!cfg)return;const row=payload.new||payload.old,key=String(row?.record_key||'');if(!key)return;const arr=Array.isArray(warithSyncArray(entity))?[...warithSyncArray(entity)]:[],idx=arr.findIndex(x=>cfg.id(x)===key),remoteTs=Date.parse(row?.data?.updatedAt||row?.data?.updated_at||row?.updated_at||0)||0,localTs=idx>=0?(Date.parse(arr[idx]?.updatedAt||arr[idx]?.updated_at||0)||0):0;if(remoteTs&&localTs>remoteTs)return;if(payload.eventType==='DELETE'||row?.deleted){if(idx>=0)arr.splice(idx,1)}else if(row?.data){if(idx>=0)arr[idx]=warithSyncNormalizeRemoteData(entity,row.data);else arr.unshift(warithSyncNormalizeRemoteData(entity,row.data))}warithSyncPulling=true;try{warithSyncSetArray(entity,arr);warithSyncLocalSet(cfg,arr);warithSyncShadow[entity]=new Map(arr.map(x=>[cfg.id(x),x]))}finally{warithSyncPulling=false}warithSyncRefreshUI(entity)}
 function warithSyncStopRealtime(){if(warithSyncReconnectTimer){clearTimeout(warithSyncReconnectTimer);warithSyncReconnectTimer=null}if(warithSyncChannel){try{warithSyncChannel.unsubscribe()}catch(e){}warithSyncChannel=null}}
@@ -7344,8 +7391,8 @@ async function warithSyncManualRefresh(){if(!navigator.onLine){warithSyncSetStat
 window.warithSupabaseReady.then(sb=>{if(!sb){warithSyncSetStatus('تعذر الاتصال بالسحابة ⚠','error','تعذر تهيئة عميل Supabase');return}sb.auth.onAuthStateChange((event,session)=>{if(session?.user){setTimeout(()=>{initWarithCloudSync();initWarithPublicDashboard();refreshWarithPublicTicker()},0)}else{warithSyncReady=false;warithSyncPending.clear();warithSyncStopRealtime();setTimeout(()=>{initWarithPublicDashboard();refreshWarithPublicTicker()},0)}});if(warithHasSignedInUser()){setTimeout(()=>initWarithCloudSync(),0);setTimeout(()=>initWarithPublicDashboard(),0)}else setTimeout(()=>initWarithPublicDashboard(),0);if(!window.warithPublicRefreshTimer)window.warithPublicRefreshTimer=setInterval(()=>{if(document.visibilityState==='visible'&&navigator.onLine)initWarithPublicDashboard()},30000)});
 localStorage.setItem=function(key,value){if(warithSyncPulling){warithSyncOriginalSetItem(key,value);return}const cfg=Object.values(WARITH_SYNC_CONFIG).find(x=>x.key===key);if(!cfg){warithSyncOriginalSetItem(key,value);return}try{const arr=JSON.parse(value||'[]'),stamped=warithSyncStampChanged(cfg,arr,Date.now()),data=JSON.stringify(stamped);warithSyncOriginalSetItem(key,data);if(cfg.entity==='families')warithSyncOriginalSetItem('warith_families',data);warithSyncSchedule(cfg.entity)}catch(e){warithSyncOriginalSetItem(key,value);warithSyncSchedule(cfg.entity)}};
 localStorage.removeItem=function(key){warithSyncOriginalRemoveItem(key);if(warithSyncPulling)return;const cfg=Object.values(WARITH_SYNC_CONFIG).find(x=>x.key===key);if(cfg)warithSyncSchedule(cfg.entity)};
-window.addEventListener('online',()=>{initWarithPublicDashboard();if(warithHasSignedInUser()){warithSyncQueueAll();initWarithCloudSync()}});window.addEventListener('offline',()=>{warithSyncLastStatus='OFFLINE';warithSyncStopRealtime();if(!warithHasSignedInUser())warithSyncSetStatus('العرض العام دون اتصال','error','سيتم تحديث لوحة العرض عند عودة الإنترنت')});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){initWarithPublicDashboard();if(warithHasSignedInUser()){initWarithCloudSync();warithSyncFlushSoon()}}});
-setInterval(()=>{if(warithSyncReady&&navigator.onLine){if(!warithSyncChannel){warithSyncStartRealtime();if(!warithSyncChannel)initWarithCloudSync()}if(warithSyncPending.size)warithSyncFlushSoon()}},15000);
+window.addEventListener('online',()=>{initWarithPublicDashboard();if(warithHasSignedInUser()){warithSyncQueueAll();initWarithCloudSync()}});window.addEventListener('offline',()=>{warithSyncLastStatus='OFFLINE';warithSyncStopRealtime();if(!warithHasSignedInUser())warithSyncSetStatus('العرض العام دون اتصال','error','سيتم تحديث لوحة العرض عند عودة الإنترنت')});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){initWarithPublicDashboard();if(warithHasSignedInUser()){initWarithCloudSync().then(()=>warithSyncRefreshInventoryFromCloud());warithSyncFlushSoon()}}});
+setInterval(()=>{if(warithSyncReady&&navigator.onLine){if(!warithSyncChannel){warithSyncStartRealtime();if(!warithSyncChannel)initWarithCloudSync()}if(warithSyncPending.size)warithSyncFlushSoon();warithSyncRefreshInventoryFromCloud()}},30000);
 
 /* WARITH MOVING TICKER */
 const WARITH_TICKER_DEFAULTS={id:'main',welcomeText:'أهلاً وسهلاً بكم في جمعية السيدة فاطمة الخيرية.',introText:'جمعية السيدة فاطمة الخيرية لخدمة المجتمع وتقديم المساعدات الإنسانية للعوائل المستحقة.',displayIntervalSeconds:7,animationDurationMs:650,quoteIntervalHours:3,newsExpiryHours:48,quotes:[{id:'default-imam-hussain',text:'اعلموا أن حوائج الناس إليكم من نعم الله عليكم فلا تملوا النعم فتتحول إلى غيركم',source:'الإمام الحسين عليه السلام',active:true}]};
