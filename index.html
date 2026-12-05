@@ -194,6 +194,19 @@ textarea.forminput{height:80px;resize:vertical}
 .financial-summary{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:9px}.financial-summary .fs{background:#f4f7f6;border-radius:11px;padding:10px}.financial-summary .fs small{display:block;color:#71857f;font-size:9px}.financial-summary .fs b{display:block;margin-top:4px;font-size:13px;color:#0f5c4d}.financial-summary .fs.remaining b{color:#8a6517}.financial-summary .fs.covered b{color:#2f6f4e}
 
 .home-dashboard{display:grid;gap:10px;margin-bottom:17px}
+.home-trends{display:grid;gap:10px;margin:0 0 17px}
+.home-trends-title{font-size:14px;font-weight:900;color:var(--text,#24473f);padding:2px 3px}
+.home-trend-card{background:var(--card,#fff);border-radius:12px;padding:10px;box-shadow:0 2px 7px #0000000a;min-width:0}
+.home-trend-card h3{font-size:12px;margin:0 0 5px;color:var(--text,#24473f)}
+.home-trend-sub{font-size:9px;color:var(--muted,#7a8985);margin-bottom:3px}
+.home-trend-svg{width:100%;height:auto;display:block;overflow:visible}
+.home-trend-gridline{stroke:var(--border,#e6ece9);stroke-width:1;stroke-dasharray:3 4}
+.home-trend-line{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.home-trend-point{stroke:var(--card,#fff);stroke-width:2}
+.home-trend-label{font-size:10px;fill:var(--muted,#71857f);text-anchor:middle}
+.home-trend-value{font-size:10px;fill:var(--text,#34564e);text-anchor:middle;font-weight:800}
+.home-trend-empty{font-size:11px;color:var(--muted,#7a8985);text-align:center;padding:18px 5px}
+
 .home-monthly-aid-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
 .home-monthly-aid-pair>.home-card{min-width:0}
 .home-monthly-aid-pair .home-card-title{align-items:flex-start;line-height:1.5}
@@ -921,6 +934,12 @@ function selectWarithTheme(theme){applyWarithTheme(theme,true)}function openThem
 <div class="home-card-note">حسب اسم الجهاز أو المادة والعدد</div>
 </div>
 </div>
+<section class="home-trends" id="homeDashboardTrends" aria-label="المؤشرات الشهرية">
+<div class="home-trends-title">📈 مؤشرات الأداء – آخر 6 أشهر</div>
+<div class="home-trend-card"><h3>المساعدات المالية</h3><div class="home-trend-sub">المساعدات والمصروفات المسجلة · دينار عراقي</div><div id="homeTrendFinancial"></div></div>
+<div class="home-trend-card"><h3>العوائل المستفيدة</h3><div class="home-trend-sub">عدد المستفيدين الفعليين بعد دمج التكرار</div><div id="homeTrendBeneficiaries"></div></div>
+<div class="home-trend-card"><h3>المناشدات المكتملة</h3><div class="home-trend-sub">حسب شهر تسجيل المناشدة وحالتها المكتملة</div><div id="homeTrendAppeals"></div></div>
+</section>
 <div class="home-donate-general">
 <div class="donate-title">💚 تبرع للجمعية</div>
 <div class="donate-note">ساهم بدعم أعمال جمعية السيدة فاطمة الخيرية</div>
@@ -6920,6 +6939,27 @@ try{renderHomeDashboard();}catch(e){console.error('تعذر عرض لوحة ال
 */
 function warithHasSignedInUser(){try{return !!(typeof currentUser==='function'&&currentUser())}catch(e){return false}}
 function openHomeAppealDonation(id){const a=appeals.find(x=>Number(x.id)===Number(id))||(window.warithPublicAppeals||[]).find(x=>Number(x.id)===Number(id));if(a)donateToAppeal(a)}
+function renderHomeTrends(rows){
+  const list=Array.isArray(rows)?rows:[];
+  const specs=[
+    {id:'homeTrendFinancial',key:'financialAid',color:'#16856b',format:v=>Number(v||0).toLocaleString('en-US')},
+    {id:'homeTrendBeneficiaries',key:'beneficiaries',color:'#3679bd',format:v=>Number(v||0).toLocaleString('en-US')},
+    {id:'homeTrendAppeals',key:'appealsDone',color:'#bd7b32',format:v=>Number(v||0).toLocaleString('en-US')}
+  ];
+  specs.forEach(spec=>{
+    const host=document.getElementById(spec.id);if(!host)return;
+    if(!list.length){host.innerHTML='<div class="home-trend-empty">لا تتوفر بيانات تاريخية حالياً</div>';return}
+    const values=list.map(x=>Math.max(0,Number(x?.[spec.key])||0));
+    const max=Math.max(...values,1),left=34,right=566,top=22,bottom=158;
+    const x=i=>left+(list.length===1?0:i*(right-left)/(list.length-1));
+    const y=v=>bottom-(v/max)*(bottom-top);
+    const points=values.map((v,i)=>x(i)+','+y(v)).join(' ');
+    const grid=[0,.5,1].map(k=>'<line class="home-trend-gridline" x1="'+left+'" y1="'+(bottom-k*(bottom-top))+'" x2="'+right+'" y2="'+(bottom-k*(bottom-top))+'"/>').join('');
+    const dots=values.map((v,i)=>'<circle class="home-trend-point" cx="'+x(i)+'" cy="'+y(v)+'" r="4.5" fill="'+spec.color+'"/><text class="home-trend-value" x="'+x(i)+'" y="'+Math.max(13,y(v)-10)+'">'+spec.format(v)+'</text>').join('');
+    const labels=list.map((v,i)=>'<text class="home-trend-label" x="'+x(i)+'" y="184">'+escapeHtml(String(v.month||'').slice(5)+'/'+String(v.month||'').slice(2,4))+'</text>').join('');
+    host.innerHTML='<svg class="home-trend-svg" viewBox="0 0 600 198" role="img" aria-label="'+escapeHtml(spec.key)+'"><line class="home-trend-gridline" x1="'+left+'" y1="'+top+'" x2="'+left+'" y2="'+bottom+'"/>'+grid+'<polyline class="home-trend-line" stroke="'+spec.color+'" points="'+points+'"/>'+dots+labels+'</svg>';
+  });
+}
 function renderWarithPublicDashboardLoading(){
   const ids=['homeFamiliesActive','homeFamiliesOpen','homeFamiliesClosed','homeMonthlyDonationsReceived','homeMonthlyDonationsPending','homeMonthlyFinancialAidTotal','homeMonthlyBeneficiaryFamilies','homeAppealsDone','homeAppealsNotDone'];
   ids.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='…'});
@@ -6952,6 +6992,12 @@ async function initWarithPublicDashboard(){
     const {data:sessionData,error:sessionError}=await sb.auth.getSession();if(sessionError)throw sessionError;
     signedIn=!!(sessionData?.session?.user&&warithHasSignedInUser());
     const {data,error}=await sb.rpc('get_public_dashboard');if(error)throw error;
+    try{
+      const {data:trendData,error:trendError}=await sb.rpc('get_public_dashboard_trends');
+      if(trendError)throw trendError;
+      window.warithPublicDashboardTrends=Array.isArray(trendData)?trendData:[];
+      renderHomeTrends(window.warithPublicDashboardTrends);
+    }catch(trendError){console.warn('Dashboard trends unavailable:',trendError);renderHomeTrends([])}
     if(!data||typeof data!=='object')throw new Error('لم تصل بيانات العرض العام');
     /* الشريط المتحرك يُحدّث من مصدر عام مستقل، بلا اعتماد على جلسة الدخول أو صلاحيات الأقسام. */
     refreshWarithPublicTicker();
