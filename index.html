@@ -6981,7 +6981,7 @@ function buildHomeTrendsFromLocalData(fromMonth,toMonth){
   const startParts=fromMonth.split('-').map(Number),endParts=toMonth.split('-').map(Number);
   const cursor=new Date(startParts[0],startParts[1]-1,1);
   const end=new Date(endParts[0],endParts[1]-1,1);
-  while(cursor<=end&&months.length<60){
+  while(cursor<=end){
     months.push(homeTrendMonthValue(cursor));
     cursor.setMonth(cursor.getMonth()+1);
   }
@@ -7022,7 +7022,7 @@ async function loadHomeDashboardTrends(){
     toMonth=document.getElementById('homeTrendTo')?.value||toMonth;
     if(fromMonth>toMonth){const swap=fromMonth;fromMonth=toMonth;toMonth=swap;}
   }else{
-    const count=Math.max(1,Math.min(60,Number(mode)||6));
+    const count=Math.max(1,Number(mode)||6);
     const start=new Date(now.getFullYear(),now.getMonth()-count+1,1);
     fromMonth=homeTrendMonthValue(start);
   }
@@ -7127,7 +7127,7 @@ function renderHomeTrends(rows){
   let years=Object.keys(groups).sort();
   if(/^\d{4}-\d{2}$/.test(fromMonth)&&/^\d{4}-\d{2}$/.test(toMonth)){
     const first=Number(fromMonth.slice(0,4)),last=Number(toMonth.slice(0,4));
-    if(last>=first&&last-first<=20)years=Array.from({length:last-first+1},(_,i)=>String(first+i));
+    if(last>=first)years=Array.from({length:last-first+1},(_,i)=>String(first+i));
   }
   years.forEach(year=>{if(!groups[year])groups[year]=[]});
   const isMultiYear=years.length>1;
