@@ -206,15 +206,12 @@ textarea.forminput{height:80px;resize:vertical}
 .home-trend-label{font-size:10px;fill:var(--muted,#71857f);text-anchor:middle}
 .home-trend-value{font-size:10px;fill:var(--text,#34564e);text-anchor:middle;font-weight:800}
 .home-trend-empty{font-size:11px;color:var(--muted,#7a8985);text-align:center;padding:18px 5px}
-.home-trend-year-tree{display:grid;gap:5px;margin-top:8px}
-.home-trend-year-node{border:1px solid var(--border,#e3ebe8);border-radius:9px;overflow:hidden;background:var(--card,#fff)}
-.home-trend-year-toggle{width:100%;display:flex;align-items:center;gap:9px;border:0;background:#f5f8f7;color:var(--text,#24473f);padding:10px 11px;font:inherit;text-align:right;cursor:pointer}
-.home-trend-year-toggle.active{background:#eaf4f0}
-.home-trend-year-name{font-size:11px;font-weight:900}
-.home-trend-year-total{margin-right:auto;font-size:10px;font-weight:800;color:var(--text,#34564e);direction:ltr}
-.home-trend-year-chevron{font-size:15px;color:var(--muted,#71857f)}
-.home-trend-month-branch{padding:7px 5px 2px;background:#fff;border-top:1px solid var(--border,#e6ece9)}
-.home-trend-month-branch .home-trend-svg{max-width:100%}
+.home-trend-bars .home-trend-bar-hit{cursor:pointer;outline:none}
+.home-trend-bars .home-trend-bar-hit:focus rect{stroke:#c8a96b;stroke-width:3}
+.home-trend-drill-head{display:flex;align-items:center;gap:9px;margin:4px 0 8px;font-size:11px;color:var(--text,#24473f)}
+.home-trend-drill-head b{font-size:14px}
+.home-trend-drill-head span{margin-right:auto;color:var(--muted,#71857f)}
+.home-trend-back{border:1px solid var(--border,#e3ebe8);border-radius:7px;background:#f5f8f7;color:var(--text,#24473f);padding:6px 9px;font:inherit;font-size:10px;cursor:pointer}
 
 
 .home-monthly-aid-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
@@ -7087,10 +7084,28 @@ function renderHomeTrendSvg(rows,spec,labelMode){
   }).join('');
   return '<svg class="home-trend-svg" viewBox="0 0 600 198" role="img" aria-label="'+escapeHtml(spec.key)+'"><line class="home-trend-gridline" x1="'+left+'" y1="'+top+'" x2="'+left+'" y2="'+bottom+'"/>'+grid+'<polyline class="home-trend-line" stroke="'+spec.color+'" points="'+points+'"/>'+dots+labels+'</svg>';
 }
-function toggleHomeTrendYear(year){
-  if(!window.warithExpandedTrendYears)window.warithExpandedTrendYears={};
-  window.warithExpandedTrendYears[year]=!window.warithExpandedTrendYears[year];
+function showHomeTrendYear(key,year){
+  if(!window.warithSelectedTrendYears)window.warithSelectedTrendYears={};
+  window.warithSelectedTrendYears[key]=String(year);
   renderHomeTrends(window.warithPublicDashboardTrends||[]);
+}
+function clearHomeTrendYear(key){
+  if(window.warithSelectedTrendYears)delete window.warithSelectedTrendYears[key];
+  renderHomeTrends(window.warithPublicDashboardTrends||[]);
+}
+function renderHomeTrendAnnualBars(rows,spec){
+  const list=Array.isArray(rows)?rows:[];
+  if(!list.length)return '<div class="home-trend-empty">لا تتوفر بيانات لهذه الفترة</div>';
+  const values=list.map(x=>Math.max(0,Number(x?.[spec.key])||0));
+  const max=Math.max(...values,1),left=35,right=565,top=24,bottom=158;
+  const slot=(right-left)/list.length,barWidth=Math.min(48,slot*.52);
+  const bars=list.map((row,i)=>{
+    const value=values[i],height=Math.max(value?3:0,(value/max)*(bottom-top));
+    const x=left+i*slot+(slot-barWidth)/2,y=bottom-height,year=String(row.year||row.month||'');
+    return '<g class="home-trend-bar-hit" role="button" tabindex="0" aria-label="عرض أشهر سنة '+escapeHtml(year)+'" onclick="showHomeTrendYear(\''+spec.key+'\',\''+year+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();showHomeTrendYear(\''+spec.key+'\',\''+year+'\')}"><rect x="'+x+'" y="'+y+'" width="'+barWidth+'" height="'+height+'" rx="5" fill="'+spec.color+'"/><text class="home-trend-value" x="'+(x+barWidth/2)+'" y="'+Math.max(14,y-8)+'">'+spec.format(value)+'</text><text class="home-trend-label" x="'+(x+barWidth/2)+'" y="184">'+escapeHtml(year)+'</text></g>';
+  }).join('');
+  const grid=[0,.5,1].map(k=>'<line class="home-trend-gridline" x1="'+left+'" y1="'+(bottom-k*(bottom-top))+'" x2="'+right+'" y2="'+(bottom-k*(bottom-top))+'"/>').join('');
+  return '<svg class="home-trend-svg home-trend-bars" viewBox="0 0 600 198" role="group" aria-label="مقارنة سنوية '+escapeHtml(spec.key)+'">'+grid+bars+'</svg>';
 }
 function renderHomeTrends(rows){
   const list=Array.isArray(rows)?rows:[];
@@ -7103,38 +7118,47 @@ function renderHomeTrends(rows){
   list.forEach(row=>{
     const month=String(row?.month||'');
     const year=month.slice(0,4);
-    if(!/^\d{4}$/.test(year))return;
+    if(!/^\\d{4}$/.test(year))return;
     if(!groups[year])groups[year]=[];
     groups[year].push(row);
   });
-  const years=Object.keys(groups).sort();
+  const fromMonth=document.getElementById('homeTrendFrom')?.value||'';
+  const toMonth=document.getElementById('homeTrendTo')?.value||'';
+  let years=Object.keys(groups).sort();
+  if(/^\\d{4}-\\d{2}$/.test(fromMonth)&&/^\\d{4}-\\d{2}$/.test(toMonth)){
+    const first=Number(fromMonth.slice(0,4)),last=Number(toMonth.slice(0,4));
+    if(last>=first&&last-first<=20)years=Array.from({length:last-first+1},(_,i)=>String(first+i));
+  }
   const isMultiYear=years.length>1;
   specs.forEach(spec=>{
     const host=document.getElementById(spec.id);if(!host)return;
-    if(!list.length){host.innerHTML='<div class="home-trend-empty">لا تتوفر بيانات تاريخية حالياً</div>';return}
-    if(!isMultiYear){
-      host.innerHTML=renderHomeTrendSvg(list,spec,'month');
-      return;
-    }
+    if(!list.length&&!years.length){host.innerHTML='<div class="home-trend-empty">لا تتوفر بيانات تاريخية حالياً</div>';return}
     const annualRows=years.map(year=>{
-      const months=groups[year];
+      const months=groups[year]||[];
       return {year,month:year,[spec.key]:months.reduce((sum,row)=>sum+Math.max(0,Number(row?.[spec.key])||0),0)};
     });
-    let html='<div class="home-trend-sub">عرض سنوي؛ اضغط على السنة لعرض أشهرها ضمن الفترة المحددة</div>';
-    html+=renderHomeTrendSvg(annualRows,spec,'year');
-    html+='<div class="home-trend-year-tree">';
-    years.forEach(year=>{
-      const expanded=!!window.warithExpandedTrendYears?.[year];
-      const annualValue=annualRows.find(x=>x.year===year)?.[spec.key]||0;
-      html+='<div class="home-trend-year-node">';
-      html+='<button type="button" class="home-trend-year-toggle'+(expanded?' active':'')+'" aria-expanded="'+(expanded?'true':'false')+'" onclick="toggleHomeTrendYear(\''+year+'\')"><span class="home-trend-year-name">'+year+'</span><span class="home-trend-year-total">'+spec.format(annualValue)+'</span><span class="home-trend-year-chevron">'+(expanded?'▾':'▸')+'</span></button>';
-      if(expanded){
-        html+='<div class="home-trend-month-branch">'+renderHomeTrendSvg(groups[year],spec,'month')+'</div>';
+    const selectedYear=window.warithSelectedTrendYears?.[spec.key];
+    if(selectedYear&&groups[selectedYear]){
+      const monthNames=['كانون 2','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين 1','تشرين 2','كانون 1'];
+      const monthlyRows=[];
+      for(let m=1;m<=12;m++){
+        const month=selectedYear+'-'+String(m).padStart(2,'0');
+        if((fromMonth&&month<fromMonth)||(toMonth&&month>toMonth))continue;
+        const source=(groups[selectedYear]||[]).find(row=>String(row?.month||'').slice(0,7)===month)||{};
+        monthlyRows.push({month,[spec.key]:Math.max(0,Number(source?.[spec.key])||0)});
       }
-      html+='</div>';
-    });
-    html+='</div>';
-    if(spec.key==='beneficiaries')html+='<div class="home-trend-sub">المجموع السنوي هنا هو مجموع أعداد المستفيدين لكل شهر، وقد تُحتسب العائلة مجدداً إذا استفادت في شهر آخر</div>';
+      host.innerHTML='<div class="home-trend-drill-head"><button type="button" class="home-trend-back" onclick="clearHomeTrendYear(\''+spec.key+'\')">‹ رجوع للسنوات</button><b>'+selectedYear+'</b><span>التفصيل الشهري</span></div>'+renderHomeTrendSvg(monthlyRows.map((row,i)=>({...row,month:row.month})),spec,'month');
+      return;
+    }
+    if(!isMultiYear){
+      const year=years[0];
+      const monthRows=year?(groups[year]||[]):list;
+      host.innerHTML=renderHomeTrendSvg(monthRows,spec,'month');
+      return;
+    }
+    let html='<div class="home-trend-sub">اضغط على عمود السنة لعرض تفاصيل أشهرها</div>';
+    html+=renderHomeTrendAnnualBars(annualRows,spec);
+    if(spec.key==='beneficiaries')html+='<div class="home-trend-sub">المجموع السنوي هو مجموع المستفيدين شهرياً، وقد تُحتسب العائلة مجدداً إذا استفادت في شهر آخر</div>';
     host.innerHTML=html;
   });
 }
