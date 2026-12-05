@@ -6957,11 +6957,11 @@ function homeTrendMonthValue(d){
 function homeRecordMonthValue(value){
   if(!value)return '';
   const raw=String(value).trim().replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).slice(0,10);
-  let m=raw.match(/^(\\d{4})[-/.](\\d{1,2})[-/.](\\d{1,2})$/);
+  let m=raw.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
   let year,month,day;
   if(m){year=Number(m[1]);month=Number(m[2]);day=Number(m[3]);}
   else{
-    m=raw.match(/^(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{4})$/);
+    m=raw.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
     if(!m)return '';
     day=Number(m[1]);month=Number(m[2]);year=Number(m[3]);
   }
@@ -6979,7 +6979,7 @@ function buildHomeTrendsFromLocalData(fromMonth,toMonth){
   }
   const visibleFamilies=(Array.isArray(families)?families:[]).filter(x=>x&&!isHiddenRecord(x));
   const aidAmount=x=>{
-    const raw=String(x?.amount??0).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[٬,،]/g,'').replace(/[^0-9.\\-]/g,'').trim();
+    const raw=String(x?.amount??0).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[٬,،]/g,'').replace(/[^0-9.\-]/g,'').trim();
     return Number(raw)||0;
   };
   return months.map(month=>{
