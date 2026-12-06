@@ -2262,18 +2262,27 @@ function appealStatusClass(s){
 }
 function appealCard(a,i){
   const familyText=a.familyCode?`العائلة #${escapeHtml(a.familyCode)}`:'حالة جديدة';
-  const fx=appealFinancialSummary(a); const amount=` · المطلوب ${(fx.required||0).toLocaleString('en-US')} د.ع · متبقي ${fx.remaining.toLocaleString('en-US')} د.ع`;
-  return `<div class="card" onclick="openAppeal(${i})">
-    <div class="appeal-detail-head">
-      <div class="avatar">${a.type==='مالية'?'💰':a.type==='طبية'?'🏥':a.type==='مواد غذائية'?'🛒':a.type==='أجهزة / أثاث'?'🏠':a.type==='سكن'?'🏘️':'📋'}</div>
-      <div class="grow">
-        <div class="code">مناشدة #${escapeHtml(a.id)} · ${escapeHtml(familyText)}</div>
-        <div class="name">${escapeHtml(a.ownerName||'غير محدد')}</div>
-        <div class="sub">${escapeHtml(a.type)}${amount}</div>
-        <div class="sub">${escapeHtml(a.date)} · الأولوية: ${escapeHtml(a.priority)}</div>
+  const fx=appealFinancialSummary(a);
+  const typeIcon=a.type==='مالية'?'💰':a.type==='طبية'?'🏥':a.type==='مواد غذائية'?'🛒':a.type==='أجهزة / أثاث'?'🏠':a.type==='سكن'?'🏘️':'📋';
+  return `<div class="card appeal-list-card" onclick="openAppeal(${i})">
+    <div class="appeal-card-layout">
+      <div class="appeal-card-actions">
+        <div class="avatar" title="${escapeHtml(a.type)}">${typeIcon}</div>
+        <span class="appeal-status ${appealStatusClass(a.status)}">${escapeHtml(a.status)}</span>
+        <button type="button" class="appeal-hide-btn" aria-label="حجب المناشدة" title="حجب المناشدة" onclick="event.stopPropagation();hideRecord('appeals',${i},'المناشدة')">🚫</button>
       </div>
-      <span class="appeal-status ${appealStatusClass(a.status)}">${escapeHtml(a.status)}</span>
-      <button class="action" style="margin-inline-start:6px" onclick="event.stopPropagation();hideRecord('appeals',${i},'المناشدة')">🚫</button>
+      <div class="appeal-card-details">
+        <div class="appeal-card-detail-row"><span>النوع</span><b>${escapeHtml(a.type||'—')}</b></div>
+        <div class="appeal-card-detail-row"><span>المطلوب</span><b>${(fx.required||0).toLocaleString('en-US')} د.ع</b></div>
+        <div class="appeal-card-detail-row"><span>المتبقي</span><b>${(fx.remaining||0).toLocaleString('en-US')} د.ع</b></div>
+        <div class="appeal-card-detail-row"><span>التاريخ</span><b>${escapeHtml(a.date||'—')}</b></div>
+        <div class="appeal-card-detail-row"><span>الأولوية</span><b>${escapeHtml(a.priority||'—')}</b></div>
+      </div>
+      <div class="appeal-card-identity">
+        <div class="code">مناشدة #${escapeHtml(a.id)}</div>
+        <div class="code">${escapeHtml(familyText)}</div>
+        <div class="name">${escapeHtml(a.ownerName||'غير محدد')}</div>
+      </div>
     </div>
   </div>`;
 }
@@ -3652,6 +3661,37 @@ function doExportPrint(){
 </style>
 </body>
 
+
+<style id="warith-compact-appeal-cards">
+/* بطاقة المناشدة بثلاثة أعمدة: إجراءات يسار، تفاصيل وسط، هوية العائلة يمين */
+.appeal-list-card{padding:10px!important;overflow:hidden}
+.appeal-card-layout{display:grid;grid-template-columns:minmax(66px,.72fr) minmax(0,1.35fr) minmax(0,1fr);direction:ltr;align-items:stretch;gap:0;min-width:0}
+.appeal-card-actions,.appeal-card-details,.appeal-card-identity{direction:rtl;min-width:0;box-sizing:border-box}
+.appeal-card-actions{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:0 7px 0 0;border-right:1px solid var(--border,#34495b)}
+.appeal-card-actions .avatar{width:42px;height:42px;min-width:42px;border-radius:12px;font-size:20px}
+.appeal-card-actions .appeal-status{display:block;max-width:100%;padding:5px 6px;text-align:center;font-size:9px;white-space:normal;line-height:1.35}
+.appeal-hide-btn{width:42px;height:36px;border:1px solid var(--border,#34495b);border-radius:10px;background:transparent;color:inherit;font-size:17px;cursor:pointer}
+.appeal-card-details{display:flex;flex-direction:column;justify-content:center;gap:5px;padding:0 9px;border-right:1px solid var(--border,#34495b)}
+.appeal-card-detail-row{display:flex;align-items:baseline;justify-content:space-between;gap:5px;font-size:10px;line-height:1.45}
+.appeal-card-detail-row span{color:var(--muted,#9aabba);white-space:nowrap}
+.appeal-card-detail-row b{font-weight:700;text-align:left;overflow-wrap:anywhere}
+.appeal-card-identity{display:flex;flex-direction:column;justify-content:center;gap:5px;padding:0 0 0 9px;text-align:right}
+.appeal-card-identity .code{font-size:10px;line-height:1.5;overflow-wrap:anywhere}
+.appeal-card-identity .name{font-size:13px;line-height:1.55;margin-top:2px;overflow-wrap:anywhere}
+html[data-warith-theme="black"] .appeal-list-card{background:linear-gradient(145deg,#142230,#101a25)!important;border:1px solid #26394a!important;border-radius:18px!important;box-shadow:0 6px 18px #0003!important;color:#f3f6fa}
+html[data-warith-theme="black"] .appeal-card-detail-row b{color:#f3f6fa}
+html[data-warith-theme="black"] .appeal-card-identity .code{color:#d5ad68}
+html[data-warith-theme="black"] .appeal-hide-btn{border-color:#34495b;color:#f3f6fa}
+@media(max-width:370px){
+ .appeal-card-layout{grid-template-columns:minmax(58px,.68fr) minmax(0,1.25fr) minmax(0,1fr)}
+ .appeal-card-actions{padding-right:5px;gap:6px}
+ .appeal-card-details{padding:0 6px;gap:4px}
+ .appeal-card-identity{padding-left:6px}
+ .appeal-card-detail-row{font-size:9px}
+ .appeal-card-identity .code{font-size:9px}
+ .appeal-card-identity .name{font-size:12px}
+}
+</style>
 </html>`);w.document.close();w.focus();setTimeout(()=>w.print(),450);
 }
 
