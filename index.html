@@ -9,7 +9,7 @@
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#0b5b4f" name="theme-color"/>
 <title>جمعية السيدة فاطمة عليها السلام الخيرية</title>
-<script>(()=>{try{const v='fatima-v-20261206-annual-trend-bars-drilldown-03';if(localStorage.getItem('warith_app_cache_version')!==v){localStorage.setItem('warith_app_cache_version',v);if('caches'in window)caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))));}}catch(e){}})();</script>
+<script>(()=>{try{const v='fatima-v-20261207-default-trend-range-2021-06-01';if(localStorage.getItem('warith_app_cache_version')!==v){localStorage.setItem('warith_app_cache_version',v);if('caches'in window)caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))));}}catch(e){}})();</script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;background:#f3f6f5;color:#193a33;font-family:Tahoma,Arial,sans-serif}
 body{min-height:100vh}.app{max-width:520px;min-height:100vh;margin:auto;background:#f3f6f5}
@@ -945,9 +945,9 @@ function selectWarithTheme(theme){applyWarithTheme(theme,true)}function openThem
 <div class="home-trends-title">📈 مؤشرات الأداء</div>
 <div class="home-trends-filter" style="display:grid;grid-template-columns:1.2fr 1fr 1fr .72fr;gap:6px;align-items:center;margin:0 0 12px;padding:8px;background:#fff;border:1px solid #e3ebe8;border-radius:12px">
   <select id="homeTrendPeriod" class="forminput" style="width:100%;min-width:0;height:38px;margin:0;padding:6px 4px;font-size:12px" onchange="homeTrendPeriodChanged()">
-    <option value="month">هذا الشهر</option><option value="3">آخر 3 أشهر</option><option value="6" selected>آخر 6 أشهر</option><option value="year">هذه السنة</option><option value="custom">فترة مخصصة</option>
+    <option value="month">هذا الشهر</option><option value="3">آخر 3 أشهر</option><option value="6">آخر 6 أشهر</option><option value="year">هذه السنة</option><option value="custom" selected>فترة مخصصة</option>
   </select>
-  <input id="homeTrendFrom" class="forminput" type="month" aria-label="من شهر" title="من شهر" style="display:block;width:100%;min-width:0;height:38px;margin:0;padding:5px 2px;font-size:11px"/>
+  <input id="homeTrendFrom" class="forminput" type="month" value="2021-06" aria-label="من شهر" title="من شهر" style="display:block;width:100%;min-width:0;height:38px;margin:0;padding:5px 2px;font-size:11px"/>
   <input id="homeTrendTo" class="forminput" type="month" aria-label="إلى شهر" title="إلى شهر" style="display:block;width:100%;min-width:0;height:38px;margin:0;padding:5px 2px;font-size:11px"/>
   <button class="action primary" type="button" style="width:100%;min-width:0;height:38px;margin:0;padding:5px 3px;font-size:12px;white-space:nowrap" onclick="loadHomeDashboardTrends(true)">تطبيق</button>
 </div>
@@ -7019,8 +7019,11 @@ async function loadHomeDashboardTrends(){
   if(mode==='month')fromMonth=toMonth;
   else if(mode==='year')fromMonth=String(now.getFullYear())+'-01';
   else if(mode==='custom'){
-    fromMonth=document.getElementById('homeTrendFrom')?.value||toMonth;
-    toMonth=document.getElementById('homeTrendTo')?.value||toMonth;
+    const fromInput=document.getElementById('homeTrendFrom'),toInput=document.getElementById('homeTrendTo');
+    if(fromInput&&!fromInput.value)fromInput.value='2021-06';
+    if(toInput&&!toInput.value)toInput.value=toMonth;
+    fromMonth=fromInput?.value||'2021-06';
+    toMonth=toInput?.value||toMonth;
     if(fromMonth>toMonth){const swap=fromMonth;fromMonth=toMonth;toMonth=swap;}
   }else{
     const count=Math.max(1,Number(mode)||6);
