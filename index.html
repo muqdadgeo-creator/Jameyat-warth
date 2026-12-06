@@ -862,11 +862,29 @@ html[data-warith-theme="pink-sky"] .home-card-grid span,html[data-warith-theme="
 html[data-warith-theme="pink-sky"] .home-follow-item{background:#f1f8fc!important;border-color:#dceefa!important}
 html[data-warith-theme="pink-sky"] .home-follow-item b{color:#6b91a8!important}
 @media(max-width:380px){.theme-option{gap:8px;padding:10px}.theme-option-copy small{font-size:9px}.theme-swatches.pink-preview{flex-basis:86px}.theme-swatches.pink-preview i{width:18px}}
+
+/* ثيم الأسود: مستوحى من لوحة العرض الجديدة */
+html[data-warith-theme="black"] body,html[data-warith-theme="black"] .app,html[data-warith-theme="black"] main{background:#0b121b!important;color:#f3f6fa!important}
+html[data-warith-theme="black"] header{background:linear-gradient(135deg,#0b141e,#172635)!important;border-bottom:1px solid #26394a!important}
+html[data-warith-theme="black"] .brand b,html[data-warith-theme="black"] .brand small,html[data-warith-theme="black"] .header-current-user,html[data-warith-theme="black"] .screen-title,html[data-warith-theme="black"] .section b{color:#f3f6fa!important}
+html[data-warith-theme="black"] .icon,html[data-warith-theme="black"] .header-login-btn{color:#d5ad68!important;border-color:#34495b!important;background:#172635!important}
+html[data-warith-theme="black"] .card,html[data-warith-theme="black"] .stat,html[data-warith-theme="black"] .tile,html[data-warith-theme="black"] .info,html[data-warith-theme="black"] .search,html[data-warith-theme="black"] .donation-table-wrap,html[data-warith-theme="black"] .in-kind-contact-card,html[data-warith-theme="black"] .modal-box,html[data-warith-theme="black"] .theme-option{background:linear-gradient(145deg,#142230,#101a25)!important;color:#f3f6fa!important;border:1px solid #26394a!important;box-shadow:0 8px 24px #0002!important}
+html[data-warith-theme="black"] .tile,html[data-warith-theme="black"] .back,html[data-warith-theme="black"] .action,html[data-warith-theme="black"] .tab,html[data-warith-theme="black"] .donation-tab,html[data-warith-theme="black"] .in-kind-tab,html[data-warith-theme="black"] .type-btn,html[data-warith-theme="black"] .more{color:#d5ad68!important}
+html[data-warith-theme="black"] .primary,html[data-warith-theme="black"] .search button,html[data-warith-theme="black"] .fab,html[data-warith-theme="black"] .tab.active,html[data-warith-theme="black"] .donation-tab.active,html[data-warith-theme="black"] .in-kind-tab.active,html[data-warith-theme="black"] .type-btn.active,html[data-warith-theme="black"] .report-detail-heading,html[data-warith-theme="black"] .donation-table th{background:linear-gradient(100deg,#68152e,#9b2344)!important;color:#fff!important;border-color:#a52c50!important}
+html[data-warith-theme="black"] input,html[data-warith-theme="black"] select,html[data-warith-theme="black"] textarea,html[data-warith-theme="black"] .forminput{background:#101a25!important;color:#f3f6fa!important;border-color:#34495b!important}
+html[data-warith-theme="black"] input::placeholder,html[data-warith-theme="black"] textarea::placeholder{color:#9aabba!important}
+html[data-warith-theme="black"] .sub,html[data-warith-theme="black"] .muted,html[data-warith-theme="black"] small,html[data-warith-theme="black"] .empty{color:#9aabba}
+html[data-warith-theme="black"] .badge,html[data-warith-theme="black"] .avatar,html[data-warith-theme="black"] .donor-stat,html[data-warith-theme="black"] .attachment,html[data-warith-theme="black"] .meta div{background:#1c2a37!important;color:#d5ad68!important}
+html[data-warith-theme="black"] .section{border-right:3px solid #d5ad68;padding-right:8px}
+html[data-warith-theme="black"] .chip{border-color:#34495b!important;color:#d5ad68!important}html[data-warith-theme="black"] .chip.active{background:#7d1b39!important;color:#fff!important}
+html[data-warith-theme="black"] .theme-option-copy b,html[data-warith-theme="black"] .theme-current{color:#f3f6fa!important}
+html[data-warith-theme="black"] .theme-option.active{border-color:#d5ad68!important;background:#1c2a37!important}
+html[data-warith-theme="black"] .theme-swatches.black-preview{flex-basis:100px}html[data-warith-theme="black"] .theme-swatches.black-preview i{width:18px}
 </style>
-<script id="warith-theme-early-init-v1">(()=>{try{const v=localStorage.getItem('warith_personal_theme_v1')||'base';if(v==='indigo-maroon'||v==='blue-gold'||v==='olive-earth'||v==='pink-sky')document.documentElement.dataset.warithTheme=v;}catch(e){}})();</script>
+<script id="warith-theme-early-init-v1">(()=>{try{const v=localStorage.getItem('warith_personal_theme_v1')||'base';if(v==='indigo-maroon'||v==='blue-gold'||v==='olive-earth'||v==='pink-sky'||v==='black')document.documentElement.dataset.warithTheme=v;}catch(e){}})();</script>
 <script id="warith-theme-runtime-v1">
 const WARITH_THEME_KEY='warith_personal_theme_v1';const WARITH_THEME_NAMES={base:'الأساسي','indigo-maroon':'النيلي والماروني','blue-gold':'الأزرق البراق والذهبي','olive-earth':'الزيتوني والترابي','pink-sky':'الوردي والسماء'};
-function applyWarithTheme(theme,save=true){if(!Object.prototype.hasOwnProperty.call(WARITH_THEME_NAMES,theme))theme='base';if(theme==='base')document.documentElement.removeAttribute('data-warith-theme');else document.documentElement.dataset.warithTheme=theme;if(save){try{localStorage.setItem(WARITH_THEME_KEY,theme)}catch(e){}}const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=theme==='indigo-maroon'?'#49366f':theme==='blue-gold'?'#2878c8':theme==='olive-earth'?'#3f4a2a':theme==='pink-sky'?'#e9b9ce':'#0b5b4f';document.querySelectorAll('[data-theme-choice]').forEach(el=>{const active=el.dataset.themeChoice===theme;el.classList.toggle('active',active);el.setAttribute('aria-pressed',active?'true':'false')});const label=document.getElementById('themeCurrentLabel');if(label)label.textContent='الثيم الحالي: '+WARITH_THEME_NAMES[theme];return theme}
+function applyWarithTheme(theme,save=true){if(!Object.prototype.hasOwnProperty.call(WARITH_THEME_NAMES,theme))theme='base';if(theme==='base')document.documentElement.removeAttribute('data-warith-theme');else document.documentElement.dataset.warithTheme=theme;if(save){try{localStorage.setItem(WARITH_THEME_KEY,theme)}catch(e){}}const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=theme==='indigo-maroon'?'#49366f':theme==='blue-gold'?'#2878c8':theme==='olive-earth'?'#3f4a2a':theme==='pink-sky'?'#e9b9ce':theme==='black'?'#0b121b':'#0b5b4f';document.querySelectorAll('[data-theme-choice]').forEach(el=>{const active=el.dataset.themeChoice===theme;el.classList.toggle('active',active);el.setAttribute('aria-pressed',active?'true':'false')});const label=document.getElementById('themeCurrentLabel');if(label)label.textContent='الثيم الحالي: '+WARITH_THEME_NAMES[theme];return theme}
 function selectWarithTheme(theme){applyWarithTheme(theme,true)}function openThemeSettings(){showScreen('theme-settings');let t='base';try{t=localStorage.getItem(WARITH_THEME_KEY)||'base'}catch(e){}applyWarithTheme(t,false)}
 </script>
 <style>
@@ -1014,6 +1032,10 @@ function selectWarithTheme(theme){applyWarithTheme(theme,true)}function openThem
       <span class="theme-option-copy"><b>الوردي والسماء</b><small>وردي وسمائي فاتحان مع لمسات فستقية وكريمية</small></span><span class="theme-selected">✓ محدد</span>
     </button>
   </div>
+    <button type="button" class="theme-option" data-theme-choice="black" onclick="selectWarithTheme('black')">
+      <span class="theme-swatches black-preview"><i style="background:#0b121b"></i><i style="background:#172635"></i><i style="background:#7d1b39"></i><i style="background:#d5ad68"></i><i style="background:#36bce5"></i></span>
+      <span class="theme-option-copy"><b>الأسود</b><small>تصميم داكن أنيق بألوان لوحة العرض الجديدة</small></span><span class="theme-selected">✓ محدد</span>
+    </button>
   <div class="theme-current" id="themeCurrentLabel">الثيم الحالي: الأساسي</div>
 </div>
 </section>
