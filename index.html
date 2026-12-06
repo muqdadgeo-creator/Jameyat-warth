@@ -1663,12 +1663,12 @@ function selectWarithTheme(theme){applyWarithTheme(theme,true)}function openThem
 <input id="appealQ" oninput="renderAppeals()" placeholder="ابحث برقم المناشدة أو الاسم أو الهاتف"/>
 <button onclick="document.getElementById('appealQ').value='';renderAppeals()">×</button>
 </div>
-<div class="filterbar">
-<button class="chip" onclick="setAppealFilter('الكل')">الكل</button>
-<button class="chip" onclick="setAppealFilter('مفتوحة')">مفتوحة</button>
-<button class="chip" onclick="setAppealFilter('قيد المتابعة')">قيد المتابعة</button>
-<button class="chip" onclick="setAppealFilter('مكتملة')">مكتملة</button>
-<button class="chip" onclick="setAppealFilter('مغلقة')">مغلقة</button>
+<div class="filterbar" id="appealFilterBar">
+<button type="button" class="chip" data-appeal-filter="الكل" onclick="setAppealFilter('الكل')">الكل</button>
+<button type="button" class="chip" data-appeal-filter="مفتوحة" onclick="setAppealFilter('مفتوحة')">مفتوحة</button>
+<button type="button" class="chip" data-appeal-filter="قيد المتابعة" onclick="setAppealFilter('قيد المتابعة')">قيد المتابعة</button>
+<button type="button" class="chip" data-appeal-filter="مكتملة" onclick="setAppealFilter('مكتملة')">مكتملة</button>
+<button type="button" class="chip" data-appeal-filter="مغلقة" onclick="setAppealFilter('مغلقة')">مغلقة</button>
 </div>
 <div class="actions">
 <button class="action primary" onclick="startNewAppeal()">＋ إضافة مناشدة</button>
@@ -2048,7 +2048,14 @@ function nextFamilyCode(){
   const validCodes=families.map(f=>Number(f.c)).filter(n=>Number.isFinite(n)&&n>=651&&n<100000);
   return Math.max(650,...validCodes)+1;
 }
-function setAppealFilter(v){appealFilter=v;renderAppeals();}
+function syncAppealFilterButtons(){
+  document.querySelectorAll('#appealFilterBar [data-appeal-filter]').forEach(btn=>{
+    const active=btn.getAttribute('data-appeal-filter')===appealFilter;
+    btn.classList.toggle('active',active);
+    btn.setAttribute('aria-pressed',active?'true':'false');
+  });
+}
+function setAppealFilter(v){appealFilter=v;syncAppealFilterButtons();renderAppeals();}
 function updateNewFamilySaveChoice(){
   const box=document.getElementById('newFamilySaveChoice');
   const cb=document.getElementById('a-add-family');
@@ -2287,6 +2294,7 @@ function appealCard(a,i){
   </div>`;
 }
 function renderAppeals(){
+  syncAppealFilterButtons();
   const q=(document.getElementById('appealQ')?.value||'').trim().toLowerCase();
   const filtered=appeals.filter(a=>!isHiddenRecord(a)&&
     (appealFilter==='الكل'||a.status===appealFilter) &&
