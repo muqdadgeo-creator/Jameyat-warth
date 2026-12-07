@@ -7,9 +7,9 @@
 <meta http-equiv="Pragma" content="no-cache"/>
 <meta http-equiv="Expires" content="0"/>
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
-<meta content="#0b5b4f" name="theme-color"/>
+<meta content="#0b121b" name="theme-color"/>
 <title>جمعية السيدة فاطمة عليها السلام الخيرية</title>
-<script>(()=>{try{const v='fatima-v-20261207-black-theme-unified-cards-v2';if(localStorage.getItem('warith_app_cache_version')!==v){localStorage.setItem('warith_app_cache_version',v);if('caches'in window)caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))));}}catch(e){}})();</script>
+<script>(()=>{try{const v='fatima-v-20261207-black-theme-default-v3';if(localStorage.getItem('warith_app_cache_version')!==v){localStorage.setItem('warith_app_cache_version',v);if('caches'in window)caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))));}}catch(e){}})();</script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;background:#f3f6f5;color:#193a33;font-family:Tahoma,Arial,sans-serif}
 body{min-height:100vh}.app{max-width:520px;min-height:100vh;margin:auto;background:#f3f6f5}
@@ -1015,11 +1015,11 @@ html[data-warith-theme="black"] .home-appeal-actions .home-appeal-details-btn{
 html[data-warith-theme="black"] .theme-option.active{background:#1c2a37!important}
 </style>
 
-<script id="warith-theme-early-init-v1">(()=>{try{const v=localStorage.getItem('warith_personal_theme_v1')||'base';if(v==='indigo-maroon'||v==='blue-gold'||v==='olive-earth'||v==='pink-sky'||v==='black')document.documentElement.dataset.warithTheme=v;}catch(e){}})();</script>
+<script id="warith-theme-early-init-v1">(()=>{try{let v=localStorage.getItem('warith_personal_theme_v1')||'black';const allowed=['base','indigo-maroon','blue-gold','olive-earth','pink-sky','black'];if(!allowed.includes(v))v='black';if(v==='base')document.documentElement.removeAttribute('data-warith-theme');else document.documentElement.dataset.warithTheme=v;const colors={base:'#0b5b4f','indigo-maroon':'#49366f','blue-gold':'#2878c8','olive-earth':'#3f4a2a','pink-sky':'#e9b9ce',black:'#0b121b'};const meta=document.querySelector('meta[name=\"theme-color\"]');if(meta)meta.content=colors[v]||'#0b121b';}catch(e){document.documentElement.dataset.warithTheme='black';}})();</script>
 <script id="warith-theme-runtime-v1">
 const WARITH_THEME_KEY='warith_personal_theme_v1';const WARITH_THEME_NAMES={base:'الأساسي','indigo-maroon':'النيلي والماروني','blue-gold':'الأزرق البراق والذهبي','olive-earth':'الزيتوني والترابي','pink-sky':'الوردي والسماء',black:'الأسود'};
-function applyWarithTheme(theme,save=true){if(!Object.prototype.hasOwnProperty.call(WARITH_THEME_NAMES,theme))theme='base';if(theme==='base')document.documentElement.removeAttribute('data-warith-theme');else document.documentElement.dataset.warithTheme=theme;if(save){try{localStorage.setItem(WARITH_THEME_KEY,theme)}catch(e){}}const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=theme==='indigo-maroon'?'#49366f':theme==='blue-gold'?'#2878c8':theme==='olive-earth'?'#3f4a2a':theme==='pink-sky'?'#e9b9ce':theme==='black'?'#0b121b':'#0b5b4f';document.querySelectorAll('[data-theme-choice]').forEach(el=>{const active=el.dataset.themeChoice===theme;el.classList.toggle('active',active);el.setAttribute('aria-pressed',active?'true':'false')});const label=document.getElementById('themeCurrentLabel');if(label)label.textContent='الثيم الحالي: '+WARITH_THEME_NAMES[theme];return theme}
-function selectWarithTheme(theme){applyWarithTheme(theme,true)}function openThemeSettings(){showScreen('theme-settings');let t='base';try{t=localStorage.getItem(WARITH_THEME_KEY)||'base'}catch(e){}applyWarithTheme(t,false)}
+function applyWarithTheme(theme,save=true){if(!Object.prototype.hasOwnProperty.call(WARITH_THEME_NAMES,theme))theme='black';if(theme==='base')document.documentElement.removeAttribute('data-warith-theme');else document.documentElement.dataset.warithTheme=theme;if(save){try{localStorage.setItem(WARITH_THEME_KEY,theme)}catch(e){}}const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=theme==='indigo-maroon'?'#49366f':theme==='blue-gold'?'#2878c8':theme==='olive-earth'?'#3f4a2a':theme==='pink-sky'?'#e9b9ce':theme==='black'?'#0b121b':'#0b5b4f';document.querySelectorAll('[data-theme-choice]').forEach(el=>{const active=el.dataset.themeChoice===theme;el.classList.toggle('active',active);el.setAttribute('aria-pressed',active?'true':'false')});const label=document.getElementById('themeCurrentLabel');if(label)label.textContent='الثيم الحالي: '+WARITH_THEME_NAMES[theme];return theme}
+function selectWarithTheme(theme){applyWarithTheme(theme,true)}function openThemeSettings(){showScreen('theme-settings');let t='black';try{t=localStorage.getItem(WARITH_THEME_KEY)||'black'}catch(e){}applyWarithTheme(t,false)}
 </script>
 <style>
 .inventory-action-row{display:flex;direction:rtl;align-items:center;gap:7px;margin:4px 0 13px}
