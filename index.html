@@ -4352,12 +4352,14 @@ alert('بعد حفظ العائلة ستتوفر أزرار الاتصال وو�
 
 let donors=(()=>{try{return JSON.parse(localStorage.getItem('warith_donors')||'[]')}catch(e){return []}})();
 function generateUniqueDonorCode(){const used=new Set(donors.map(d=>String(d.donorCode||'').padStart(4,'0')).filter(c=>/^\d{4}$/.test(c)));if(used.size>=9000)throw new Error('لا توجد رموز متبرعين متاحة حالياً');let code='';do{code=String(Math.floor(1000+Math.random()*9000));}while(used.has(code));return code;}
+function generateUniqueDonorId(){const used=new Set(donors.map(d=>String(d?.id??'')));let id;do{id=Date.now()*1000+Math.floor(Math.random()*1000)}while(used.has(String(id)));return id;}
 function ensureDonorCodes(){let changed=false;const used=new Set(donors.map(d=>String(d.donorCode||'')).filter(c=>/^\d{4}$/.test(c)));donors=donors.map(d=>{if(/^\d{4}$/.test(String(d.donorCode||'')))return d;let code;do{code=String(Math.floor(1000+Math.random()*9000));}while(used.has(code));used.add(code);changed=true;return {...d,donorCode:code};});if(changed)localStorage.setItem('warith_donors',JSON.stringify(donors));}
 ensureDonorCodes();
 let donations=(()=>{try{return JSON.parse(localStorage.getItem('warith_donations')||'[]')}catch(e){return []}})();
 // المناشدات ترتبط بالتبرعات المالية فقط
 if(donations.some(d=>d.type!=='مالي'&&d.appealId)){donations=donations.map(d=>d.type==='مالي'?d:{...d,appealId:null});localStorage.setItem('warith_donations',JSON.stringify(donations));}
 let editingDonorIndex=null;
+let editingDonorId=null;
 let editingDonationIndex=null;
 
 function updateContactNameHint(){
@@ -4424,7 +4426,10 @@ async function pickDonorContact(){
     alert('تعذر استلام جهة الاتصال ('+(error?.name||'خطأ')+'). لم نغيّر الحقول. جرّب فتح الموقع مباشرة بمتصفح Chrome محدّث.');
   }
 } async function saveDonor(){
-  const _edit=editingDonorIndex!==null;
+  const _edit=editingDonorId!==null||editingDonorIndex!==null;
+  if(_edit&&editingDonorId===null){alert('تعذر تحديد المتبرع المراد تعديله بأمان. افتح سجل المتبرع من جديد ثم أعد المحاولة.');return}
+  const targetIndex=_edit?donors.findIndex(d=>String(d?.id)===String(editingDonorId)):-1;
+  if(_edit&&targetIndex<0){alert('لم يعد سجل المتبرع متاحاً في القائمة الحالية. لم يتم حفظ أي تغيير؛ حدّث الصفحة وافتح السجل مجدداً.');return}
   if(!hasAction(_edit?'edit':'add','donations')){alert('ليس لديك صلاحية هذه العملية.');return}
   const name=document.getElementById('d-name').value.trim(),
         phone=document.getElementById('d-phone').value.trim(),
@@ -4433,11 +4438,12 @@ async function pickDonorContact(){
         notes=document.getElementById('d-notes').value.trim();
   if(!name){alert('يرجى إدخال اسم المتبرع');return}
   let record;
-  if(editingDonorIndex!==null){
-    record={...donors[editingDonorIndex],name,phone,address,map,notes,updatedAt:new Date().toISOString()};
-    donors[editingDonorIndex]=record;
+  if(_edit){
+    record={...donors[targetIndex],name,phone,address,map,notes,updatedAt:new Date().toISOString()};
+    donors[targetIndex]=record;
+    editingDonorIndex=targetIndex;
   }else{
-    record={id:Date.now(),donorCode:generateUniqueDonorCode(),name,phone,address,map,notes,updatedAt:new Date().toISOString()};
+    record={id:generateUniqueDonorId(),donorCode:generateUniqueDonorCode(),name,phone,address,map,notes,updatedAt:new Date().toISOString()};
     donors.unshift(record);
   }
   // Persist locally first, then confirm the same record in cloud before showing success.
@@ -4461,6 +4467,7 @@ async function pickDonorContact(){
     }
     warithSyncPending.delete('donors');
     editingDonorIndex=null;
+    editingDonorId=null;
     resetDonorForm();
     alert('تم حفظ المتبرع والتحقق من حفظه في السحابة بنجاح ✓');
     showScreen('donations');
@@ -4469,8 +4476,8 @@ async function pickDonorContact(){
     alert('التعديل محفوظ على هذا الجهاز، لكن لم نتمكن من تأكيد حفظه في السحابة. لا تغلق الصفحة ولا تعِد إدخال السجل.\nالسبب: '+(e?.message||e));
   }
 }
-function resetDonorForm(){editingDonorIndex=null;['d-code','d-name','d-phone','d-address','d-map','d-notes'].forEach(id=>{const e=document.getElementById(id);if(e)e.value=''});document.getElementById('donorFormTitle').textContent='إضافة متبرع';updateContactNameHint();}
-function editDonor(i){if(!hasAction('edit','donations')){alert('ليس لديك صلاحية تعديل المتبرعين.');return}const d=donors[i];if(!d)return;editingDonorIndex=i;document.getElementById('d-code').value=d.donorCode||'';document.getElementById('d-name').value=d.name||'';document.getElementById('d-phone').value=d.phone||'';document.getElementById('d-address').value=d.address||'';document.getElementById('d-map').value=d.map||'';document.getElementById('d-notes').value=d.notes||'';document.getElementById('donorFormTitle').textContent='تعديل المتبرع';showScreen('add-donor');}
+function resetDonorForm(){editingDonorIndex=null;editingDonorId=null;['d-code','d-name','d-phone','d-address','d-map','d-notes'].forEach(id=>{const e=document.getElementById(id);if(e)e.value=''});document.getElementById('donorFormTitle').textContent='إضافة متبرع';updateContactNameHint();}
+function editDonor(i){if(!hasAction('edit','donations')){alert('ليس لديك صلاحية تعديل المتبرعين.');return}const d=donors[i];if(!d)return;editingDonorIndex=i;editingDonorId=String(d.id);document.getElementById('d-code').value=d.donorCode||'';document.getElementById('d-name').value=d.name||'';document.getElementById('d-phone').value=d.phone||'';document.getElementById('d-address').value=d.address||'';document.getElementById('d-map').value=d.map||'';document.getElementById('d-notes').value=d.notes||'';document.getElementById('donorFormTitle').textContent='تعديل المتبرع';showScreen('add-donor');}
 document.addEventListener('DOMContentLoaded',()=>{
   const n=document.getElementById('d-name');
   if(n) n.addEventListener('input',updateContactNameHint);
