@@ -1549,7 +1549,7 @@ function selectWarithTheme(theme){applyWarithTheme(theme,true)}function openThem
 <button class="action primary inventory-move-btn" onclick="openInventoryMovement('وارد')">＋ إدخال</button>
 <div class="search inventory-search">
 <span>🔎</span>
-<input id="inventoryQ" oninput="renderInventory()" placeholder="ابحث باسم الجهاز أو المادة"/>
+<input id="inventoryQ" oninput="renderInventory()" placeholder="ابحث في بيانات التبويب الحالي..."/>
 </div>
 <button class="action inventory-move-btn" onclick="openInventoryMovement('صادر')">− إخراج</button>
 </div>
@@ -5723,9 +5723,15 @@ function inventoryDeviceAppeals(){
   return appeals.filter(a=>!isHiddenRecord(a)&&a.type==='أجهزة / أثاث'&&a.assessment==='مستحقة'&&(a.status==='مفتوحة'||a.status==='قيد المتابعة'))
     .sort((a,b)=>inventoryAppealPriorityRank(a.priority)-inventoryAppealPriorityRank(b.priority)||String(a.date||'').localeCompare(String(b.date||''))||Number(a.id||0)-Number(b.id||0));
 }
-function renderInventoryAppealPriority(){
+function renderInventoryAppealPriority(q=''){
   const box=document.getElementById('inventoryAppealPriorityBox'); if(!box)return;
-  const list=inventoryDeviceAppeals();
+  const term=String(q||'').trim().toLowerCase();
+  const list=inventoryDeviceAppeals().filter(a=>{
+    if(!term)return true;
+    const searchable=[a.notes,a.ownerName,a.familyCode,a.ownerPhone,a.id,a.priority,a.status,a.date]
+      .filter(v=>v!==undefined&&v!==null).join(' ').toLowerCase();
+    return searchable.includes(term);
+  });
   if(!list.length){box.innerHTML='<div class="empty" style="padding:18px">لا توجد حالياً مناشدات أجهزة / أثاث بانتظار التسليم</div>';return;}
   const priorityLabel=p=>p==='عاجلة'?'🔴 عاجلة':p==='مهمة'?'🟠 مهمة':'🟢 عادية';
   box.innerHTML=`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:760px"><thead><tr><th style="padding:10px;text-align:right">الأولوية</th><th style="padding:10px;text-align:right">رقم المناشدة</th><th style="padding:10px;text-align:right">المستفيد</th><th style="padding:10px;text-align:right">العائلة</th><th style="padding:10px;text-align:right">الهاتف</th><th style="padding:10px;text-align:right">التفاصيل</th><th style="padding:10px;text-align:right">التاريخ</th><th style="padding:10px;text-align:right">الحالة</th><th style="padding:10px;text-align:right">إجراء</th></tr></thead><tbody>${list.map(a=>`<tr><td style="padding:9px;border-top:1px solid #edf1ef;font-weight:900">${priorityLabel(a.priority)}</td><td style="padding:9px;border-top:1px solid #edf1ef">#${escapeHtml(a.id)}</td><td style="padding:9px;border-top:1px solid #edf1ef">${escapeHtml(a.ownerName||'غير محدد')}</td><td style="padding:9px;border-top:1px solid #edf1ef">${a.familyCode?'#'+escapeHtml(a.familyCode):'غير مسجلة'}</td><td style="padding:9px;border-top:1px solid #edf1ef">${a.ownerPhone?(()=>{const raw=String(a.ownerPhone).trim();const wa=raw.replace(/^0/,'964').replace(/\D/g,'');return `<div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap"><a class="action" href="tel:${escapeHtml(raw)}" title="اتصال مباشر بالمستفيد" style="text-decoration:none;padding:6px 8px">📞 مباشر</a><a class="action" href="https://wa.me/${escapeHtml(wa)}" target="_blank" rel="noopener" title="فتح واتساب مع المستفيد" style="text-decoration:none;padding:6px 8px">💬 واتساب</a></div>`})():'—'}</td><td style="padding:9px;border-top:1px solid #edf1ef">${escapeHtml(a.notes||'—')}</td><td style="padding:9px;border-top:1px solid #edf1ef">${escapeHtml(a.date||'')}</td><td style="padding:9px;border-top:1px solid #edf1ef">${escapeHtml(a.status||'')}</td><td style="padding:9px;border-top:1px solid #edf1ef"><button class="action primary" onclick="openAppealFromInventory(${Number(a.id)})">عرض</button><button class="action" style="margin-inline-start:5px" onclick="openInventoryForAppeal(${Number(a.id)})">إخراج</button></td></tr>`).join('')}</tbody></table></div>`;
@@ -5804,7 +5810,7 @@ function renderInventory(){
       if(rangeEnd&&(!recordDate||recordDate>rangeEnd))return false;
       if(movementType&&String(m.move||'')!==movementType)return false;
       if(itemType&&String(m.type||'جهاز')!==itemType)return false;
-      if(q&&!([m.name,m.beneficiary,m.move,m.type,m.status,m.date].filter(Boolean).join(' ').toLowerCase().includes(q)))return false;
+      if(q&&!([m.name,m.beneficiary,m.move,m.type,m.status,m.date,m.notes,m.source,m.familyCode,m.appealId].filter(v=>v!==undefined&&v!==null).join(' ').toLowerCase().includes(q)))return false;
       return true;
     }), 'date', ['name','move']);
 
@@ -5833,7 +5839,7 @@ function renderInventory(){
       </td></tr>`;
   }
 
-  renderInventoryAppealPriority();
+  renderInventoryAppealPriority(q);
   const count=document.getElementById('inventoryCount');
   if(count) count.textContent=summary.length+' صنف';
 }
