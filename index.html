@@ -9,7 +9,7 @@
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#0b121b" name="theme-color"/>
 <title>جمعية السيدة فاطمة عليها السلام الخيرية</title>
-<script>(()=>{try{const v='fatima-v-20261207-black-theme-default-v3';if(localStorage.getItem('warith_app_cache_version')!==v){localStorage.setItem('warith_app_cache_version',v);if('caches'in window)caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))));}}catch(e){}})();</script>
+<script>(()=>{try{const v='fatima-v-20261221-black-theme-contrast-v1';if(localStorage.getItem('warith_app_cache_version')!==v){localStorage.setItem('warith_app_cache_version',v);if('caches'in window)caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))));}}catch(e){}})();</script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;background:#f3f6f5;color:#193a33;font-family:Tahoma,Arial,sans-serif}
 body{min-height:100vh}.app{max-width:520px;min-height:100vh;margin:auto;background:#f3f6f5}
@@ -397,8 +397,7 @@ textarea.forminput{height:80px;resize:vertical}
 .inventory-record-tabs .inventory-record-tab:not(.primary){background:var(--card,#fff)}
 .inventory-record-panel{min-width:0}
 
-/* عارض المرفقات: نافذة ثابتة ومقيدة بأبعاد الشاشة */
-.file-viewer-backdrop{position:fixed;inset:0;z-index:10050;display:none;align-items:center;justify-content:center;padding:12px;background:rgba(8,22,19,.78);overflow:auto;overscroll-behavior:contain}
+/* عارض المرفقات: نافذة ثابتة ومقيدة بأبعاد الشاشة */.file-viewer-backdrop{position:fixed;inset:0;z-index:10050;display:none;align-items:center;justify-content:center;padding:12px;background:rgba(8,22,19,.78);overflow:auto;overscroll-behavior:contain}
 .file-viewer{display:flex;flex-direction:column;width:min(960px,96vw);height:min(88dvh,900px);max-height:88dvh;min-height:0;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 18px 55px rgba(0,0,0,.35);direction:rtl}
 .file-viewer-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:0 0 auto;padding:12px 15px;background:#f7faf8;border-bottom:1px solid #e3ebe7}
 .file-viewer-head b{min-width:0;overflow-wrap:anywhere;font-size:14px}
@@ -796,8 +795,7 @@ header>.brand-slogan{order:10;flex:0 0 100%;display:block;width:fit-content;max-
 #files-center .file-actions button{width:30px;height:30px;padding:0;border:1px solid #dce8e2;border-radius:8px;background:#edf4f1;color:#0f5c4d;font-size:14px}
 #files-center .file-actions button[title="حذف"]{background:#fbefef;color:#a33;border-color:#f0dddd}
 #files-center .search{position:relative;z-index:3;margin:10px 0 14px}
-@media(min-width:700px){#files-center .files-stats{grid-template-columns:repeat(6,minmax(0,1fr))}}
-</style>
+@media(min-width:700px){#files-center .files-stats{grid-template-columns:repeat(6,minmax(0,1fr))}}</style>
 
 <style id="warith-page-background-only">
 html,body,.app,main{background:#f7f6f0!important}
@@ -1097,8 +1095,7 @@ function selectWarithTheme(theme){applyWarithTheme(theme,true)}function openThem
 </div>
 </div>
 <section class="home-trends" id="homeDashboardTrends" aria-label="المؤشرات الشهرية">
-<div class="home-trends-title">📈 مؤشرات الأداء</div>
-<div class="home-trends-filter" style="display:grid;grid-template-columns:1.2fr 1fr 1fr .72fr;gap:6px;align-items:center;margin:0 0 12px;padding:8px;background:#fff;border:1px solid #e3ebe8;border-radius:12px">
+<div class="home-trends-title">📈 مؤشرات الأداء</div><div class="home-trends-filter" style="display:grid;grid-template-columns:1.2fr 1fr 1fr .72fr;gap:6px;align-items:center;margin:0 0 12px;padding:8px;background:#fff;border:1px solid #e3ebe8;border-radius:12px">
   <select id="homeTrendPeriod" class="forminput" style="width:100%;min-width:0;height:38px;margin:0;padding:6px 4px;font-size:12px" onchange="homeTrendPeriodChanged()">
     <option value="month">هذا الشهر</option><option value="3">آخر 3 أشهر</option><option value="6">آخر 6 أشهر</option><option value="year">هذه السنة</option><option value="custom" selected>فترة مخصصة</option>
   </select>
@@ -3703,6 +3700,152 @@ html[data-warith-theme="black"] .appeal-hide-btn{border-color:#34495b;color:#f3f
  .appeal-card-identity .name{font-size:12px}
 }
 </style>
+
+<style id="warith-black-contrast-fix-v1">
+/* إصلاح تباين الثيم الأسود: النصوص والأيقونات والعناصر التفاعلية */
+html[data-warith-theme="black"]{
+  --text:#f3f6fa;--muted:#a9bac9;--card:#142230;--border:#34495b;
+  color-scheme:dark;
+}
+html[data-warith-theme="black"] .icon,
+html[data-warith-theme="black"] .icon *,
+html[data-warith-theme="black"] [class~="ico"],
+html[data-warith-theme="black"] [class~="ico"] *,
+html[data-warith-theme="black"] [class*="icon-"],
+html[data-warith-theme="black"] [class*="icon-"] *,
+html[data-warith-theme="black"] .notification-bell,
+html[data-warith-theme="black"] .notification-bell *,
+html[data-warith-theme="black"] .program-map-btn,
+html[data-warith-theme="black"] .program-map-btn *,
+html[data-warith-theme="black"] .inventory-filter-reset,
+html[data-warith-theme="black"] .inventory-filter-reset *,
+html[data-warith-theme="black"] .more,
+html[data-warith-theme="black"] .more *,
+html[data-warith-theme="black"] .back,
+html[data-warith-theme="black"] .back *,
+html[data-warith-theme="black"] .tile,
+html[data-warith-theme="black"] .tile *,
+html[data-warith-theme="black"] .action,
+html[data-warith-theme="black"] .action *,
+html[data-warith-theme="black"] .tab,
+html[data-warith-theme="black"] .tab *,
+html[data-warith-theme="black"] .chip,
+html[data-warith-theme="black"] .chip *,
+html[data-warith-theme="black"] .type-btn,
+html[data-warith-theme="black"] .type-btn *,
+html[data-warith-theme="black"] .donation-tab,
+html[data-warith-theme="black"] .donation-tab *,
+html[data-warith-theme="black"] .activity-tab,
+html[data-warith-theme="black"] .activity-tab *,
+html[data-warith-theme="black"] .in-kind-tab,
+html[data-warith-theme="black"] .in-kind-tab *,
+html[data-warith-theme="black"] .menu button,
+html[data-warith-theme="black"] .menu button *,
+html[data-warith-theme="black"] .filterbar button,
+html[data-warith-theme="black"] .filterbar button *,
+html[data-warith-theme="black"] .tabs button,
+html[data-warith-theme="black"] .tabs button *{
+  color:#e8eef5!important;
+  -webkit-text-fill-color:#e8eef5!important;
+}
+html[data-warith-theme="black"] .icon,
+html[data-warith-theme="black"] .more,
+html[data-warith-theme="black"] .back,
+html[data-warith-theme="black"] .tile,
+html[data-warith-theme="black"] .action,
+html[data-warith-theme="black"] .tab,
+html[data-warith-theme="black"] .chip,
+html[data-warith-theme="black"] .type-btn,
+html[data-warith-theme="black"] .donation-tab,
+html[data-warith-theme="black"] .activity-tab,
+html[data-warith-theme="black"] .in-kind-tab,
+html[data-warith-theme="black"] .program-map-btn,
+html[data-warith-theme="black"] .inventory-filter-reset,
+html[data-warith-theme="black"] .menu button{
+  background-color:#1c2a37!important;
+  border-color:#40566a!important;
+}
+html[data-warith-theme="black"] .primary,
+html[data-warith-theme="black"] .tab.active,
+html[data-warith-theme="black"] .chip.active,
+html[data-warith-theme="black"] .type-btn.active,
+html[data-warith-theme="black"] .donation-tab.active,
+html[data-warith-theme="black"] .activity-tab.active,
+html[data-warith-theme="black"] .in-kind-tab.active,
+html[data-warith-theme="black"] .inventory-record-tab.primary,
+html[data-warith-theme="black"] .search button,
+html[data-warith-theme="black"] .fab,
+html[data-warith-theme="black"] .program-filter-apply{
+  color:#fff!important;-webkit-text-fill-color:#fff!important;
+}
+html[data-warith-theme="black"] .icon svg,
+html[data-warith-theme="black"] .more svg,
+html[data-warith-theme="black"] .back svg,
+html[data-warith-theme="black"] button[class*="icon"] svg,
+html[data-warith-theme="black"] button[class*="btn"] svg,
+html[data-warith-theme="black"] [class*="icon-btn"] svg{
+  color:currentColor!important;stroke:currentColor!important;
+}
+html[data-warith-theme="black"] .section,
+html[data-warith-theme="black"] .section *,
+html[data-warith-theme="black"] .title,
+html[data-warith-theme="black"] .hello,
+html[data-warith-theme="black"] .screen-title,
+html[data-warith-theme="black"] .detail-label,
+html[data-warith-theme="black"] .detail-value,
+html[data-warith-theme="black"] .info,
+html[data-warith-theme="black"] .info *,
+html[data-warith-theme="black"] .card,
+html[data-warith-theme="black"] .card *,
+html[data-warith-theme="black"] .stat,
+html[data-warith-theme="black"] .stat *,
+html[data-warith-theme="black"] .empty,
+html[data-warith-theme="black"] .footer{
+  text-shadow:none;
+}
+html[data-warith-theme="black"] .hello,
+html[data-warith-theme="black"] .fl,
+html[data-warith-theme="black"] .count,
+html[data-warith-theme="black"] .detail-label,
+html[data-warith-theme="black"] .info small,
+html[data-warith-theme="black"] .stat span,
+html[data-warith-theme="black"] .empty,
+html[data-warith-theme="black"] .footer,
+html[data-warith-theme="black"] .sub,
+html[data-warith-theme="black"] .inline-note,
+html[data-warith-theme="black"] .file-meta,
+html[data-warith-theme="black"] .fmeta{
+  color:#a9bac9!important;
+}
+html[data-warith-theme="black"] .avatar,
+html[data-warith-theme="black"] .badge,
+html[data-warith-theme="black"] .file-icon,
+html[data-warith-theme="black"] .notification-count{
+  color:#f3f6fa!important;
+}
+html[data-warith-theme="black"] .notification-count{
+  background:#b42345!important;border-color:#142230!important;
+}
+html[data-warith-theme="black"] .program-filter-option,
+html[data-warith-theme="black"] .program-filter-option *,
+html[data-warith-theme="black"] .program-family-row,
+html[data-warith-theme="black"] .program-family-row *,
+html[data-warith-theme="black"] .program-family-row .pf-name,
+html[data-warith-theme="black"] .program-family-row .pf-meta{
+  color:#e8eef5!important;
+}
+html[data-warith-theme="black"] .program-filter-menu,
+html[data-warith-theme="black"] .program-family-list,
+html[data-warith-theme="black"] .program-family-row{
+  background:#142230!important;border-color:#34495b!important;
+}
+html[data-warith-theme="black"] .donation-edit-btn,
+html[data-warith-theme="black"] .home-appeal-details-btn,
+html[data-warith-theme="black"] .home-appeal-actions button{
+  color:#f3f6fa!important;-webkit-text-fill-color:#f3f6fa!important;
+}
+</style>
+
 </html>`);w.document.close();w.focus();setTimeout(()=>w.print(),450);
 }
 
@@ -4997,8 +5140,7 @@ function setDonationType(type){document.getElementById('dn-type').value=type;['c
 function populateAppealDonations(selectedId=''){
   const sel=document.getElementById('dn-appeal');
   if(!sel)return;
-  const list=[...appeals].sort(appealSortNewest);
-  sel.innerHTML='<option value="">بدون مناشدة</option>'+list.map(a=>{
+  const list=[...appeals].sort(appealSortNewest);  sel.innerHTML='<option value="">بدون مناشدة</option>'+list.map(a=>{
     const fam=a.familyCode?` · عائلة #${a.familyCode}`:'';
     return `<option value="${a.id}">#${a.id} · ${escapeHtml(a.ownerName||'حالة')}${fam} · ${escapeHtml(a.type||'')}</option>`;
   }).join('');
