@@ -1453,6 +1453,8 @@ function selectWarithTheme(theme){applyWarithTheme(theme,true)}function openThem
 <div class="stat" style="min-width:0;padding:10px 6px;text-align:center">🎯 <b id="followupProgramCount">0</b><span>لديها استلام برنامج مؤكد</span></div>
 </div>
 <div class="section"><b>سجل المتابعة</b><span class="count" id="followupResultCount"></span></div>
+<div style="display:flex;gap:8px;margin:0 0 9px"><button class="action" type="button" onclick="toggleFamilyFollowupColumns()">⚙️ اختيار الأعمدة</button><button class="action" type="button" onclick="setFamilyFollowupColumns(true)">إظهار الكل</button></div>
+<div class="card" id="familyFollowupColumnsPanel" style="display:none;margin-bottom:10px"><div style="font-size:12px;font-weight:900;margin-bottom:8px">الأعمدة المعروضة</div><div id="familyFollowupColumnChoices" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px"></div><div style="display:flex;gap:8px;margin-top:12px"><button class="action" type="button" onclick="setFamilyFollowupColumns(true)">تحديد الكل</button><button class="action" type="button" onclick="setFamilyFollowupColumns(false)">إخفاء الكل</button><button class="action primary" type="button" onclick="toggleFamilyFollowupColumns(false)">إغلاق</button></div></div>
 <div id="familyFollowupList"></div>
 </section>
 <section class="screen" id="donations">
@@ -3881,6 +3883,22 @@ function doExportPDF(){
 
 
 let familyFollowupSort='date';
+
+const FAMILY_FOLLOWUP_COLUMNS=[
+{key:'code',label:'رقم العائلة'},{key:'name',label:'اسم العائلة'},{key:'head',label:'رب الأسرة'},{key:'phone',label:'رقم الهاتف'},
+{key:'members',label:'عدد الأفراد'},{key:'social',label:'الحالة الاجتماعية'},{key:'job',label:'المهنة'},{key:'salary',label:'مقدار الراتب'},
+{key:'hasSalary',label:'هل لديه راتب؟'},{key:'salarySource',label:'الجهة المانحة'},{key:'rights',label:'الموقف من الحقوق'},{key:'identifier',label:'المعرف'},
+{key:'housing',label:'نوع السكن'},{key:'address',label:'عنوان السكن'},{key:'landmark',label:'أقرب نقطة دالة'},{key:'addressCode',label:'رمز العنوان'},
+{key:'map',label:'الموقع'},{key:'status',label:'حالة العائلة'},{key:'latestAid',label:'آخر مساعدة'},{key:'aidDate',label:'تاريخ المساعدة'},
+{key:'latestProgram',label:'آخر برنامج مستلم'},{key:'programDate',label:'تاريخ البرنامج'},{key:'open',label:'فتح السجل'}
+];
+function familyFollowupColumnStorageKey(){const u=currentUser()||{};const who=String(u.username||u.userName||u.name||u.email||'default').trim().toLowerCase();return 'warith_family_followup_columns_'+who.replace(/[^\p{L}\p{N}_-]/gu,'_')}
+function getFamilyFollowupVisibleColumns(){try{const saved=JSON.parse(localStorage.getItem(familyFollowupColumnStorageKey())||'null');if(Array.isArray(saved))return new Set(saved.filter(k=>FAMILY_FOLLOWUP_COLUMNS.some(c=>c.key===k)));}catch(e){}return new Set(FAMILY_FOLLOWUP_COLUMNS.map(c=>c.key))}
+function saveFamilyFollowupVisibleColumns(set){localStorage.setItem(familyFollowupColumnStorageKey(),JSON.stringify([...set]));}
+function toggleFamilyFollowupColumns(force){const panel=document.getElementById('familyFollowupColumnsPanel');if(!panel)return;const open=typeof force==='boolean'?force:panel.style.display==='none';panel.style.display=open?'block':'none';if(open)renderFamilyFollowupColumnChoices();}
+function renderFamilyFollowupColumnChoices(){const box=document.getElementById('familyFollowupColumnChoices');if(!box)return;const visible=getFamilyFollowupVisibleColumns();box.innerHTML=FAMILY_FOLLOWUP_COLUMNS.map(c=>'<label style="display:flex;align-items:center;gap:7px;font-size:10px;min-width:0"><input type="checkbox" '+(visible.has(c.key)?'checked':'')+' onchange="changeFamilyFollowupColumn(\''+c.key+'\',this.checked)" style="accent-color:#0f5c4d;width:16px;height:16px;flex:0 0 auto"><span>'+escapeHtml(c.label)+'</span></label>').join('');}
+function changeFamilyFollowupColumn(key,checked){const visible=getFamilyFollowupVisibleColumns();if(checked)visible.add(key);else visible.delete(key);saveFamilyFollowupVisibleColumns(visible);renderFamilyFollowup();}
+function setFamilyFollowupColumns(show){const visible=show?new Set(FAMILY_FOLLOWUP_COLUMNS.map(c=>c.key)):new Set();saveFamilyFollowupVisibleColumns(visible);renderFamilyFollowupColumnChoices();renderFamilyFollowup();}
 let familyFollowupMissingAid=false;
 let familyFollowupMissingProgram=false;
 function toggleFamilyFollowupMissing(kind){
@@ -3960,7 +3978,20 @@ function renderFamilyFollowup(){
   const ac=document.getElementById('followupAidCount');if(ac)ac.textContent=rows.filter(r=>r.aid).length.toLocaleString('en-US');
   const pc=document.getElementById('followupProgramCount');if(pc)pc.textContent=rows.filter(r=>r.program).length.toLocaleString('en-US');
   const rc=document.getElementById('followupResultCount');if(rc)rc.textContent=rows.length+' عائلة';
-  box.innerHTML=rows.length?'<div style="overflow-x:auto;border:1px solid #e3ebe7;border-radius:12px;background:#fff"><table style="width:100%;min-width:820px;border-collapse:collapse;font-size:12px"><thead><tr style="background:#edf4f1;color:#174b40"><th style="padding:9px;text-align:center">رقم العائلة</th><th style="padding:9px;text-align:right">رب الأسرة</th><th style="padding:9px;text-align:right">آخر مساعدة</th><th style="padding:9px;text-align:center">تاريخ المساعدة</th><th style="padding:9px;text-align:right">آخر برنامج مستلم</th><th style="padding:9px;text-align:center">تاريخ البرنامج</th><th style="padding:9px;text-align:center">فتح السجل</th></tr></thead><tbody>'+rows.map(r=>'<tr><td style="padding:9px;text-align:center;border-top:1px solid #edf1ef;font-weight:900">#'+escapeHtml(r.f.c)+'</td><td style="padding:9px;text-align:right;border-top:1px solid #edf1ef">'+escapeHtml(r.f.head||r.f.n||'—')+'<div class="sub">الحالة: '+escapeHtml(r.f.st||'غير محددة')+'</div></td><td style="padding:9px;text-align:right;border-top:1px solid #edf1ef">'+(r.aid?escapeHtml(r.aid.type||'مساعدة')+'<div class="sub">'+escapeHtml(r.aid.details||'')+'</div>':'—')+'</td><td style="padding:9px;text-align:center;border-top:1px solid #edf1ef;white-space:nowrap">'+followupDateLabel(r.aid?.date)+'</td><td style="padding:9px;text-align:right;border-top:1px solid #edf1ef">'+(r.program?escapeHtml(r.program.name||'برنامج'):'—')+'</td><td style="padding:9px;text-align:center;border-top:1px solid #edf1ef;white-space:nowrap">'+followupDateLabel(r.program?.date)+'</td><td style="padding:9px;text-align:center;border-top:1px solid #edf1ef"><button class="action primary" style="padding:7px 9px" onclick="openFamily('+Number(r.f.c)+')">فتح</button></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">لا توجد عوائل مطابقة للفلاتر الحالية</div>';
+
+  const visibleColumns=getFamilyFollowupVisibleColumns();
+  const shownColumns=FAMILY_FOLLOWUP_COLUMNS.filter(c=>visibleColumns.has(c.key));
+  const cell=(value)=>escapeHtml(value==null||String(value).trim()===''?'—':String(value));
+  const valueFor=(r,key)=>{const f=r.f;switch(key){
+    case 'code':return '#'+String(f.c??'—');case 'name':return f.n||('عائلة '+(f.head||''));case 'head':return f.head||f.n;
+    case 'phone':return f.phone;case 'members':return (f.membersList?.length||f.m||0)+' أفراد';case 'social':return f.social;
+    case 'job':return f.j;case 'salary':return f.s;case 'hasSalary':return f.hasSalary;case 'salarySource':return f.salarySource;
+    case 'rights':return f.r;case 'identifier':return f.i;case 'housing':return f.h;case 'address':return f.address;
+    case 'landmark':return f.landmark;case 'addressCode':return f.addressCode;case 'map':return f.map?'متوفر':'غير مضاف';
+    case 'status':return f.st;case 'latestAid':return r.aid?(normalizeHelpType(r.aid.type)+' · '+(r.aid.details||'')):'—';case 'aidDate':return r.aid?.date;
+    case 'latestProgram':return r.program?.name||'—';case 'programDate':return r.program?.date;
+    case 'open':return '<button class="action primary" style="padding:7px 9px" onclick="openFamily('+Number(f.c)+')">فتح</button>';default:return '—';}};
+  box.innerHTML=rows.length?'<div style="overflow-x:auto;border:1px solid #e3ebe7;border-radius:12px;background:#fff"><table style="width:100%;min-width:720px;border-collapse:collapse;font-size:11px"><thead><tr style="background:#edf4f1;color:#174b40">'+shownColumns.map(c=>'<th style="padding:9px;text-align:right;white-space:nowrap">'+escapeHtml(c.label)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+shownColumns.map(c=>'<td style="padding:9px;text-align:right;vertical-align:top;border-top:1px solid #edf1ef;white-space:normal;min-width:90px">'+(c.key==='open'?valueFor(r,c.key):cell(valueFor(r,c.key)))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<div class="empty">لا توجد عوائل مطابقة للفلاتر الحالية</div>';
 }
 
 function renderFamilies(){
