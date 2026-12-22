@@ -1433,27 +1433,28 @@ function selectWarithTheme(theme){applyWarithTheme(theme,true)}function openThem
 </section>
 <section class="screen" id="family-followup">
 <div class="top"><button class="back" onclick="showScreen('families')">← رجوع</button><div class="screen-title">متابعة العوائل</div></div>
-<div class="card">
-<div class="sub" style="margin-bottom:9px">يعرض آخر مساعدة مسجلة وآخر برنامج استلام مؤكد لكل عائلة. تاريخ استلام البرنامج يعتمد تاريخ إنشاء البرنامج، ولا يُحتسب إلا إذا كانت حالة العائلة «استلم».</div>
-<div style="display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,.8fr) minmax(0,1.1fr);gap:8px;align-items:end">
-<div><label class="fl">بحث</label><div class="search"><span>🔎</span><input id="followupQ" oninput="renderFamilyFollowup()" placeholder="رقم العائلة أو اسم رب الأسرة"/></div></div>
-<div><label class="fl">الحالة</label><select class="forminput" id="followupStatus" onchange="renderFamilyFollowup()"><option value="الكل">الكل</option><option>مستمر</option><option>مفتوح</option></select></div>
-<div><label class="fl">نوع المساعدة</label><select class="forminput" id="followupAidTypes" multiple size="1" onchange="renderFamilyFollowup()" style="height:42px;min-height:42px"></select></div>
+<div class="card" style="padding:12px">
+<div class="sub" style="margin-bottom:7px;font-size:10px">آخر مساعدة وآخر برنامج مستلم مؤكّد لكل عائلة.</div>
+<div><label class="fl" style="margin-bottom:3px">بحث عن عائلة</label><div class="search"><span>🔎</span><input id="followupQ" oninput="renderFamilyFollowup()" placeholder="رقم العائلة أو اسم رب الأسرة"/></div></div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:7px">
+<div><label class="fl" style="margin-bottom:3px">الحالة</label><select class="forminput" id="followupStatus" onchange="renderFamilyFollowup()"><option value="الكل">كل الحالات</option><option>مستمر</option><option>مفتوح</option></select></div>
+<div><label class="fl" style="margin-bottom:3px">نوع المساعدة</label><select class="forminput" id="followupAidTypes" multiple size="1" onchange="renderFamilyFollowup()" style="height:42px;min-height:42px"></select></div>
+<div><label class="fl" style="margin-bottom:3px">فرز البرامج</label><select class="forminput" id="followupProgramSort" onchange="renderFamilyFollowup()"><option value="desc">الأحدث أولاً ↓</option><option value="asc">الأقدم أولاً ↑</option></select></div>
+<div><label class="fl" style="margin-bottom:3px">فرز المساعدات</label><select class="forminput" id="followupAidSort" onchange="renderFamilyFollowup()"><option value="desc">الأحدث أولاً ↓</option><option value="asc">الأقدم أولاً ↑</option></select></div>
 </div>
-<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px">
-<div><label class="fl">فرز البرامج</label><select class="forminput" id="followupProgramSort" onchange="renderFamilyFollowup()"><option value="desc">الأحدث أولاً ↓</option><option value="asc">الأقدم أولاً ↑</option></select></div>
-<div><label class="fl">فرز المساعدات</label><select class="forminput" id="followupAidSort" onchange="renderFamilyFollowup()"><option value="desc">الأحدث أولاً ↓</option><option value="asc">الأقدم أولاً ↑</option></select></div>
+<div style="display:flex;gap:7px;margin-top:8px;flex-wrap:wrap">
+<button class="action" style="flex:1;min-width:130px;padding:9px 6px;font-size:11px" type="button" id="followupMissingAidBtn" aria-pressed="false" onclick="toggleFamilyFollowupMissing('aid')">لم تستلم مساعدة</button>
+<button class="action" style="flex:1;min-width:130px;padding:9px 6px;font-size:11px" type="button" id="followupMissingProgramBtn" aria-pressed="false" onclick="toggleFamilyFollowupMissing('program')">لم يستلم برنامج</button>
+<button class="action primary" style="padding:9px 12px;font-size:11px" type="button" onclick="resetFamilyFollowupFilters()">إعادة ضبط</button>
 </div>
-<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px"><button class="action" type="button" id="followupMissingAidBtn" aria-pressed="false" onclick="toggleFamilyFollowupMissing('aid')">لم تستلم مساعدة</button><button class="action" type="button" id="followupMissingProgramBtn" aria-pressed="false" onclick="toggleFamilyFollowupMissing('program')">لم يستلم أي برنامج</button></div>
-<div style="display:flex;gap:8px;margin-top:10px"><button class="action primary" type="button" onclick="resetFamilyFollowupFilters()">إعادة ضبط الفلاتر</button></div>
 </div>
-<div class="stats" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
-<div class="stat" style="min-width:0;padding:10px 6px;text-align:center">👨‍👩‍👧‍👦 <b id="followupFamilyCount">0</b><span>العوائل المعروضة</span></div>
-<div class="stat" style="min-width:0;padding:10px 6px;text-align:center">🤝 <b id="followupAidCount">0</b><span>لديها مساعدة مسجلة</span></div>
-<div class="stat" style="min-width:0;padding:10px 6px;text-align:center">🎯 <b id="followupProgramCount">0</b><span>لديها استلام برنامج مؤكد</span></div>
+<div class="stats" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:8px">
+<div class="stat" style="min-width:0;padding:9px 4px;text-align:center">👨‍👩‍👧‍👦 <b id="followupFamilyCount">0</b><span>العوائل</span></div>
+<div class="stat" style="min-width:0;padding:9px 4px;text-align:center">🤝 <b id="followupAidCount">0</b><span>لديها مساعدة</span></div>
+<div class="stat" style="min-width:0;padding:9px 4px;text-align:center">🎯 <b id="followupProgramCount">0</b><span>استلمت برنامج</span></div>
 </div>
 <div class="section"><b>سجل المتابعة</b><span class="count" id="followupResultCount"></span></div>
-<div style="display:flex;gap:8px;margin:0 0 9px"><button class="action" type="button" onclick="toggleFamilyFollowupColumns()">⚙️ اختيار الأعمدة</button><button class="action" type="button" onclick="setFamilyFollowupColumns(true)">إظهار الكل</button></div>
+<div style="display:flex;gap:8px;margin:0 0 8px"><button class="action" type="button" onclick="toggleFamilyFollowupColumns()">⚙️ اختيار الأعمدة</button></div>
 <div class="card" id="familyFollowupColumnsPanel" style="display:none;margin-bottom:10px"><div style="font-size:12px;font-weight:900;margin-bottom:8px">الأعمدة المعروضة</div><div id="familyFollowupColumnChoices" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px"></div><div style="display:flex;gap:8px;margin-top:12px"><button class="action" type="button" onclick="setFamilyFollowupColumns(true)">تحديد الكل</button><button class="action" type="button" onclick="setFamilyFollowupColumns(false)">إخفاء الكل</button><button class="action primary" type="button" onclick="toggleFamilyFollowupColumns(false)">إغلاق</button></div></div>
 <div id="familyFollowupList"></div>
 </section>
