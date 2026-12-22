@@ -1434,18 +1434,19 @@ function selectWarithTheme(theme){applyWarithTheme(theme,true)}function openThem
 <section class="screen" id="family-followup">
 <div class="top"><button class="back" onclick="showScreen('families')">← رجوع</button><div class="screen-title">متابعة العوائل</div></div>
 <div class="card" style="padding:12px">
-<div class="sub" style="margin-bottom:7px;font-size:10px">آخر مساعدة وآخر برنامج مستلم مؤكّد لكل عائلة.</div>
+
 <div><label class="fl" style="margin-bottom:3px">بحث عن عائلة</label><div class="search"><span>🔎</span><input id="followupQ" oninput="renderFamilyFollowup()" placeholder="رقم العائلة أو اسم رب الأسرة"/></div></div>
 <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:7px">
 <div><label class="fl" style="margin-bottom:3px">الحالة</label><select class="forminput" id="followupStatus" onchange="renderFamilyFollowup()"><option value="الكل">كل الحالات</option><option>مستمر</option><option>مفتوح</option></select></div>
 <div><label class="fl" style="margin-bottom:3px">نوع المساعدة</label><select class="forminput" id="followupAidTypes" multiple size="1" onchange="renderFamilyFollowup()" style="height:42px;min-height:42px"></select></div>
-<div><label class="fl" style="margin-bottom:3px">فرز البرامج</label><select class="forminput" id="followupProgramSort" onchange="renderFamilyFollowup()"><option value="desc">الأحدث أولاً ↓</option><option value="asc">الأقدم أولاً ↑</option></select></div>
-<div><label class="fl" style="margin-bottom:3px">فرز المساعدات</label><select class="forminput" id="followupAidSort" onchange="renderFamilyFollowup()"><option value="desc">الأحدث أولاً ↓</option><option value="asc">الأقدم أولاً ↑</option></select></div>
+<select id="followupProgramSort" style="display:none"><option value="desc">الأحدث أولاً</option><option value="asc">الأقدم أولاً</option></select>
+<select id="followupAidSort" style="display:none"><option value="desc">الأحدث أولاً</option><option value="asc">الأقدم أولاً</option></select>
 </div>
 <div style="display:flex;gap:7px;margin-top:8px;flex-wrap:wrap">
-<button class="action" style="flex:1;min-width:130px;padding:9px 6px;font-size:11px" type="button" id="followupMissingAidBtn" aria-pressed="false" onclick="toggleFamilyFollowupMissing('aid')">لم تستلم مساعدة</button>
-<button class="action" style="flex:1;min-width:130px;padding:9px 6px;font-size:11px" type="button" id="followupMissingProgramBtn" aria-pressed="false" onclick="toggleFamilyFollowupMissing('program')">لم يستلم برنامج</button>
+<button class="action" style="flex:1;min-width:130px;padding:9px 6px;font-size:11px" type="button" id="followupMissingAidBtn" aria-pressed="false" onclick="toggleFamilyFollowupMissing('aid')">لم تستلم مساعدة <span id="followupAidSortIcon" onclick="event.stopPropagation();toggleFamilyFollowupSort('aid')" style="display:inline-block;margin-right:7px;padding:0 5px;border-radius:6px;background:#ffffff18;font-size:16px;line-height:1.2">↓</span></button>
+<button class="action" style="flex:1;min-width:130px;padding:9px 6px;font-size:11px" type="button" id="followupMissingProgramBtn" aria-pressed="false" onclick="toggleFamilyFollowupMissing('program')">لم يستلم برنامج <span id="followupProgramSortIcon" onclick="event.stopPropagation();toggleFamilyFollowupSort('program')" style="display:inline-block;margin-right:7px;padding:0 5px;border-radius:6px;background:#ffffff18;font-size:16px;line-height:1.2">↓</span></button>
 <button class="action primary" style="padding:9px 12px;font-size:11px" type="button" onclick="resetFamilyFollowupFilters()">إعادة ضبط</button>
+<button class="action" style="padding:9px 10px;font-size:11px" type="button" onclick="toggleFamilyFollowupColumns()">⚙️ الأعمدة</button>
 </div>
 </div>
 <div class="stats" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:8px">
@@ -1454,7 +1455,6 @@ function selectWarithTheme(theme){applyWarithTheme(theme,true)}function openThem
 <div class="stat" style="min-width:0;padding:9px 4px;text-align:center">🎯 <b id="followupProgramCount">0</b><span>استلمت برنامج</span></div>
 </div>
 <div class="section"><b>سجل المتابعة</b><span class="count" id="followupResultCount"></span></div>
-<div style="display:flex;gap:8px;margin:0 0 8px"><button class="action" type="button" onclick="toggleFamilyFollowupColumns()">⚙️ اختيار الأعمدة</button></div>
 <div class="card" id="familyFollowupColumnsPanel" style="display:none;margin-bottom:10px"><div style="font-size:12px;font-weight:900;margin-bottom:8px">الأعمدة المعروضة</div><div id="familyFollowupColumnChoices" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px"></div><div style="display:flex;gap:8px;margin-top:12px"><button class="action" type="button" onclick="setFamilyFollowupColumns(true)">تحديد الكل</button><button class="action" type="button" onclick="setFamilyFollowupColumns(false)">إخفاء الكل</button><button class="action primary" type="button" onclick="toggleFamilyFollowupColumns(false)">إغلاق</button></div></div>
 <div id="familyFollowupList"></div>
 </section>
@@ -3902,6 +3902,8 @@ function changeFamilyFollowupColumn(key,checked){const visible=getFamilyFollowup
 function setFamilyFollowupColumns(show){const visible=show?new Set(FAMILY_FOLLOWUP_COLUMNS.map(c=>c.key)):new Set();saveFamilyFollowupVisibleColumns(visible);renderFamilyFollowupColumnChoices();renderFamilyFollowup();}
 let familyFollowupMissingAid=false;
 let familyFollowupMissingProgram=false;
+function toggleFamilyFollowupSort(kind){const id=kind==='aid'?'followupAidSort':'followupProgramSort';const el=document.getElementById(id);if(!el)return;el.value=el.value==='desc'?'asc':'desc';renderFamilyFollowup();}
+function updateFamilyFollowupSortIcons(){const a=document.getElementById('followupAidSortIcon'),p=document.getElementById('followupProgramSortIcon');if(a)a.textContent=document.getElementById('followupAidSort')?.value==='asc'?'↑':'↓';if(p)p.textContent=document.getElementById('followupProgramSort')?.value==='asc'?'↑':'↓';}
 function toggleFamilyFollowupMissing(kind){
   if(kind==='aid')familyFollowupMissingAid=!familyFollowupMissingAid;
   if(kind==='program')familyFollowupMissingProgram=!familyFollowupMissingProgram;
@@ -3979,6 +3981,7 @@ function renderFamilyFollowup(){
   const ac=document.getElementById('followupAidCount');if(ac)ac.textContent=rows.filter(r=>r.aid).length.toLocaleString('en-US');
   const pc=document.getElementById('followupProgramCount');if(pc)pc.textContent=rows.filter(r=>r.program).length.toLocaleString('en-US');
   const rc=document.getElementById('followupResultCount');if(rc)rc.textContent=rows.length+' عائلة';
+  updateFamilyFollowupSortIcons();
 
   const visibleColumns=getFamilyFollowupVisibleColumns();
   const shownColumns=FAMILY_FOLLOWUP_COLUMNS.filter(c=>visibleColumns.has(c.key));
