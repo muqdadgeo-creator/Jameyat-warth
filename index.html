@@ -6391,15 +6391,14 @@ function openProgramDetail(i){
     const f=families.find(z=>Number(z.c)===Number(v.familyCode));
     return `<tr>
       <td style="padding:9px;text-align:center;border-top:1px solid #edf1ef;font-weight:900">${idx+1}</td>
-      <td style="padding:9px;text-align:right;border-top:1px solid #edf1ef">#${escapeHtml(v.familyCode)}</td>
+      <td style="padding:9px;text-align:center;border-top:1px solid #edf1ef"><label class="program-received"><input type="checkbox" ${v.received?'checked':''} onchange="toggleProgramReceived(${i},${v.familyCode},this.checked)"> استلم</label></td>
       <td style="padding:9px;text-align:right;border-top:1px solid #edf1ef;font-weight:900">${escapeHtml(f?.head||f?.n||'عائلة')}</td>
       <td style="padding:9px;text-align:center;border-top:1px solid #edf1ef">${f?.phone?`<button type="button" class="program-map-btn" title="خيارات التواصل" onclick="openProgramPhone(${JSON.stringify(String(f.phone)).replace(/"/g,'&quot;')})">📞</button>`:'—'}</td>
       <td style="padding:9px;text-align:center;border-top:1px solid #edf1ef"><button type="button" class="program-map-btn" title="فتح موقع العائلة على الخريطة" aria-label="فتح موقع العائلة على الخريطة" onclick="openProgramFamilyMap(${Number(v.familyCode)})">📍</button></td>
       <td style="padding:9px;text-align:right;border-top:1px solid #edf1ef">${escapeHtml(f?.address||'غير مسجل')}</td>
       <td style="padding:9px;text-align:right;border-top:1px solid #edf1ef">${escapeHtml(f?.landmark||'غير مسجل')}</td>
-      <td style="padding:9px;text-align:center;border-top:1px solid #edf1ef"><label class="program-received"><input type="checkbox" ${v.received?'checked':''} onchange="toggleProgramReceived(${i},${v.familyCode},this.checked)"> استلم</label></td>
     </tr>`;
-  }).join('')||'<tr><td colspan="8" class="empty" style="padding:18px">لا توجد عوائل مرتبطة بهذا البرنامج</td></tr>';
+  }).join('')||'<tr><td colspan="7" class="empty" style="padding:18px">لا توجد عوائل مرتبطة بهذا البرنامج</td></tr>';
   const box=document.createElement('div');
   box.id='programDetailOverlay';
   box.style.cssText='position:fixed;inset:0;background:#0006;z-index:30;padding:18px;overflow:auto';
@@ -6412,13 +6411,12 @@ function openProgramDetail(i){
       <table style="width:100%;border-collapse:collapse;min-width:760px;background:#fff">
         <thead><tr style="background:#f0f5f3">
           <th style="padding:10px;text-align:center">ت</th>
-          <th style="padding:10px;text-align:right">رقم العائلة</th>
+          <th style="padding:10px;text-align:center">الاستلام</th>
           <th style="padding:10px;text-align:right">رب الأسرة</th>
           <th style="padding:10px;text-align:center">الهاتف</th>
           <th style="padding:10px;text-align:center">الموقع</th>
           <th style="padding:10px;text-align:right">عنوان السكن</th>
           <th style="padding:10px;text-align:right">أقرب نقطة</th>
-          <th style="padding:10px;text-align:center">استلم</th>
         </tr></thead>
         <tbody>${rows}</tbody>
       </table>
