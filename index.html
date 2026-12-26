@@ -9,7 +9,7 @@
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#0b121b" name="theme-color"/>
 <title>جمعية السيدة فاطمة عليها السلام الخيرية</title>
-<script>(()=>{try{const v='fatima-v-20261225-black-theme-global-audit-v2';if(localStorage.getItem('warith_app_cache_version')!==v){localStorage.setItem('warith_app_cache_version',v);if('caches'in window)caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))));}}catch(e){}})();</script>
+<script>(()=>{try{const v='fatima-v-20261226-black-appeal-modal-fix-v1';if(localStorage.getItem('warith_app_cache_version')!==v){localStorage.setItem('warith_app_cache_version',v);if('caches'in window)caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))));}}catch(e){}})();</script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;background:#f3f6f5;color:#193a33;font-family:Tahoma,Arial,sans-serif}
 body{min-height:100vh}.app{max-width:520px;min-height:100vh;margin:auto;background:#f3f6f5}
@@ -8295,6 +8295,53 @@ html[data-warith-theme="black"] button:focus-visible,
 html[data-warith-theme="black"] [role="button"]:focus-visible{
   outline:2px solid #d5ad68!important;
   outline-offset:2px;
+}
+</style>
+
+
+<style id="warith-black-appeal-modal-fix-v1">
+/* نافذة تفاصيل المناشدة — معالجة تعارض الخلفية البيضاء مع النص الفاتح */
+html[data-warith-theme="black"] #homeAppealDetailsModal .home-appeal-modal-panel{
+  background:linear-gradient(145deg,#172938,#101b27)!important;
+  color:#f3f6fa!important;
+  border:1px solid #3b5062!important;
+  box-shadow:0 18px 55px #0009!important;
+}
+html[data-warith-theme="black"] #homeAppealDetailsModal .home-appeal-modal-title,
+html[data-warith-theme="black"] #homeAppealDetailsModal #homeAppealDetailsTitle{
+  color:#f3f6fa!important;
+  -webkit-text-fill-color:#f3f6fa!important;
+}
+html[data-warith-theme="black"] #homeAppealDetailsModal .home-appeal-modal-text{
+  color:#e5edf4!important;
+  -webkit-text-fill-color:#e5edf4!important;
+  background:transparent!important;
+}
+html[data-warith-theme="black"] #homeAppealDetailsModal .home-appeal-modal-amount{
+  background:#223443!important;
+  color:#f0d28f!important;
+  -webkit-text-fill-color:#f0d28f!important;
+  border:1px solid #40586b!important;
+}
+html[data-warith-theme="black"] #homeAppealDetailsModal .home-public-attachment{
+  color:#e5edf4!important;
+  border-top-color:#405366!important;
+}
+html[data-warith-theme="black"] #homeAppealDetailsModal .home-public-attachment span{
+  color:#e5edf4!important;
+  -webkit-text-fill-color:#e5edf4!important;
+}
+html[data-warith-theme="black"] #homeAppealDetailsModal .home-appeal-modal-actions .action{
+  background:#223443!important;
+  color:#f3f6fa!important;
+  -webkit-text-fill-color:#f3f6fa!important;
+  border:1px solid #52697b!important;
+}
+html[data-warith-theme="black"] #homeAppealDetailsModal .home-appeal-modal-actions .action.primary{
+  background:linear-gradient(100deg,#68152e,#9b2344)!important;
+  color:#fff!important;
+  -webkit-text-fill-color:#fff!important;
+  border-color:#b33b5a!important;
 }
 </style>
 
