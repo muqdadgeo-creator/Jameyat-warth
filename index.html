@@ -9,7 +9,7 @@
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#0b121b" name="theme-color"/>
 <title>جمعية السيدة فاطمة عليها السلام الخيرية</title>
-<script>(()=>{try{const v='fatima-v-20261226-black-ticker-fix-v1';if(localStorage.getItem('warith_app_cache_version')!==v){localStorage.setItem('warith_app_cache_version',v);if('caches'in window)caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))));}}catch(e){}})();</script>
+<script>(()=>{try{const v='fatima-v-20261226-black-glass-theme-v2';if(localStorage.getItem('warith_app_cache_version')!==v){localStorage.setItem('warith_app_cache_version',v);if('caches'in window)caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))));}}catch(e){}})();</script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;background:#f3f6f5;color:#193a33;font-family:Tahoma,Arial,sans-serif}
 body{min-height:100vh}.app{max-width:520px;min-height:100vh;margin:auto;background:#f3f6f5}
@@ -8375,6 +8375,145 @@ html[data-warith-theme="black"] #warithVisitorTicker .ticker-highlight,
 html[data-warith-theme="black"] #warithVisitorTicker strong{
   color:#f0d28f!important;
   -webkit-text-fill-color:#f0d28f!important;
+}
+</style>
+
+
+<style id="warith-black-glass-theme-v2">
+/* هوية زجاجية موحدة للثيم الأسود: نوافذ شفافة داكنة وكتابة بيضاء */
+html[data-warith-theme="black"]{
+  --text:#f4f7fb!important;
+  --muted:#c0ccd7!important;
+  --card:rgba(20,34,48,.78)!important;
+  --border:rgba(170,195,215,.24)!important;
+  --glass-bg:rgba(18,32,46,.82);
+  --glass-border:rgba(190,211,228,.25);
+  --glass-text:#f4f7fb;
+}
+html[data-warith-theme="black"] body{
+  color:#f4f7fb!important;
+}
+/* النوافذ والحوارات المنبثقة */
+html[data-warith-theme="black"] :where(
+  [role="dialog"],
+  [class*="modal"]:not([class*="backdrop"]):not([class*="overlay"]),
+  [id*="Modal"]:not([id*="Backdrop"]):not([id*="Overlay"]),
+  .popup,.popover,.dropdown-menu,.menu-popup,
+  .drawer,.side-panel,.file-viewer,
+  .unpaid-modal-card,.export-modal,
+  .home-appeal-modal-panel
+){
+  background:rgba(18,32,46,.86)!important;
+  color:#f4f7fb!important;
+  border-color:var(--glass-border)!important;
+  box-shadow:0 16px 48px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.07)!important;
+  -webkit-backdrop-filter:blur(14px) saturate(125%)!important;
+  backdrop-filter:blur(14px) saturate(125%)!important;
+}
+/* طبقات التعتيم خلف النوافذ */
+html[data-warith-theme="black"] :where(
+  .home-appeal-modal,.export-modal-backdrop,
+  .unpaid-modal,.file-viewer-backdrop,
+  [class*="modal-backdrop"],[class*="dialog-backdrop"],
+  [class*="popup-backdrop"]
+){
+  background:rgba(3,9,15,.68)!important;
+  -webkit-backdrop-filter:blur(3px)!important;
+  backdrop-filter:blur(3px)!important;
+}
+/* الكتابة البيضاء داخل كل نافذة، بما فيها العناوين والتفاصيل والرموز */
+html[data-warith-theme="black"] :where(
+  [role="dialog"],
+  [class*="modal"]:not([class*="backdrop"]):not([class*="overlay"]),
+  [id*="Modal"]:not([id*="Backdrop"]):not([id*="Overlay"]),
+  .popup,.popover,.dropdown-menu,.menu-popup,
+  .drawer,.side-panel,.file-viewer,
+  .unpaid-modal-card,.export-modal
+) :where(
+  h1,h2,h3,h4,h5,h6,p,span,b,strong,label,small,
+  div:not([class*="chart"]),a,li,td,th,
+  .title,.subtitle,.detail,.detail-label,.detail-value
+){
+  color:#f0f4f8!important;
+  -webkit-text-fill-color:#f0f4f8!important;
+}
+/* النصوص الثانوية */
+html[data-warith-theme="black"] :where(
+  [role="dialog"],[class*="modal"],[id*="Modal"],
+  .popup,.popover,.dropdown-menu,.menu-popup,
+  .drawer,.side-panel
+) :where(.sub,.muted,.hint,.note,.description,.help-text,small){
+  color:#c0ccd7!important;
+  -webkit-text-fill-color:#c0ccd7!important;
+}
+/* الحقول تبقى داكنة ومقروءة ولا تتحول إلى شفافة */
+html[data-warith-theme="black"] :where(
+  [role="dialog"],[class*="modal"],[id*="Modal"],
+  .popup,.popover,.dropdown-menu,.drawer
+) :where(input,select,textarea){
+  background:rgba(7,17,27,.78)!important;
+  color:#f4f7fb!important;
+  -webkit-text-fill-color:#f4f7fb!important;
+  border-color:rgba(190,211,228,.3)!important;
+  color-scheme:dark!important;
+}
+html[data-warith-theme="black"] :where(
+  [role="dialog"],[class*="modal"],[id*="Modal"],
+  .popup,.popover,.dropdown-menu,.drawer
+) :where(input,select,textarea)::placeholder{
+  color:#aebdca!important;
+  -webkit-text-fill-color:#aebdca!important;
+}
+/* الأزرار والأيقونات داخل النوافذ */
+html[data-warith-theme="black"] :where(
+  [role="dialog"],[class*="modal"],[id*="Modal"],
+  .popup,.popover,.dropdown-menu,.drawer
+) :where(button,[role="button"],.icon,.ico,svg){
+  color:#f4f7fb!important;
+}
+html[data-warith-theme="black"] :where(
+  [role="dialog"],[class*="modal"],[id*="Modal"],
+  .popup,.popover,.dropdown-menu,.drawer
+) :where(button:not(.primary),[role="button"]:not(.primary)){
+  background:rgba(35,54,70,.78)!important;
+  border-color:rgba(190,211,228,.28)!important;
+}
+/* حافظ على تمييز أزرار الإجراء الرئيسية */
+html[data-warith-theme="black"] :where(
+  [role="dialog"],[class*="modal"],[id*="Modal"],
+  .popup,.popover,.dropdown-menu,.drawer
+) :where(button.primary,.primary){
+  background:linear-gradient(110deg,#68152e,#9b2344)!important;
+  color:#fff!important;
+  -webkit-text-fill-color:#fff!important;
+  border-color:#b34a67!important;
+}
+/* خطوط الفصل والحدود داخل النوافذ */
+html[data-warith-theme="black"] :where(
+  [role="dialog"],[class*="modal"],[id*="Modal"],
+  .popup,.popover,.dropdown-menu,.drawer
+) :where(hr,td,th,.divider,.detail-row,.unpaid-detail-row){
+  border-color:rgba(190,211,228,.2)!important;
+}
+/* البطاقات الداخلية تصبح زجاجية بدلاً من المساحات البيضاء الصلبة */
+html[data-warith-theme="black"] :where(
+  .card,.home-card,.stat,.info,.tile,
+  .home-follow-item,.home-follow-empty,
+  .home-appeal-card,.home-donate-general,
+  .family-report-info,.program-family-row
+){
+  background:rgba(20,36,51,.72)!important;
+  color:#f4f7fb!important;
+  border-color:rgba(170,195,215,.2)!important;
+}
+html[data-warith-theme="black"] :where(
+  .card,.home-card,.stat,.info,.tile,
+  .home-follow-item,.home-follow-empty,
+  .home-appeal-card,.home-donate-general,
+  .family-report-info,.program-family-row
+) :where(h1,h2,h3,h4,p,span,b,strong,label,small,div){
+  color:#edf3f8!important;
+  -webkit-text-fill-color:#edf3f8!important;
 }
 </style>
 
