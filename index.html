@@ -6383,14 +6383,25 @@ function openProgramPhone(phone){
   document.body.appendChild(box);
 }
 
+let programShareSelected=new Set();
+function programShareRows(){const box=document.getElementById('programDetailOverlay');if(!box)return [];const i=Number(box.dataset.programIndex),p=programs[i];if(!p)return [];return sortProgramFamiliesByAddressCode(normalizeProgramFamilies(p)).filter(v=>programShareSelected.has(String(v.familyCode))).map(v=>{const f=families.find(z=>Number(z.c)===Number(v.familyCode));return {name:f?.head||f?.n||'عائلة',phone:f?.phone||'—',address:f?.address||'غير مسجل',landmark:f?.landmark||'غير مسجل',received:v.received?'نعم':'لا'};});}
+function updateProgramShareCount(){const n=programShareSelected.size,e=document.getElementById('programShareCount');if(e)e.textContent=n+' عائلة محددة';const a=document.getElementById('programShareAll');if(a){const total=document.querySelectorAll('#programDetailOverlay .program-share-check').length;a.checked=total>0&&n===total;a.indeterminate=n>0&&n<total;}}
+function toggleProgramShareOne(code,checked){if(checked)programShareSelected.add(String(code));else programShareSelected.delete(String(code));updateProgramShareCount();}
+function toggleProgramShareAll(checked){document.querySelectorAll('#programDetailOverlay .program-share-check').forEach(e=>{e.checked=checked;if(checked)programShareSelected.add(e.value);else programShareSelected.delete(e.value)});updateProgramShareCount();}
+function programShareHtml(rows){return '<table dir="rtl" style="border-collapse:collapse;width:100%;font-family:Arial,Tahoma,sans-serif"><thead><tr>'+['ت','رب الأسرة','الهاتف','عنوان السكن','أقرب نقطة','الاستلام'].map(x=>'<th style="border:1px solid #888;padding:6px;background:#edf3f1">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,i)=>'<tr>'+[i+1,r.name,r.phone,r.address,r.landmark,r.received].map(x=>'<td style="border:1px solid #888;padding:6px">'+escapeHtml(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';}
+function programShareText(rows){return 'سجل العوائل المشمولة بالبرنامج\n'+rows.map((r,i)=>(i+1)+'. '+r.name+' | الهاتف: '+r.phone+' | العنوان: '+r.address+' | أقرب نقطة: '+r.landmark+' | الاستلام: '+r.received).join('\n');}
+async function copySelectedProgramFamilies(){const rows=programShareRows();if(!rows.length){alert('حدد عائلة واحدة على الأقل للمشاركة.');return}const html=programShareHtml(rows),plain=programShareText(rows);try{if(navigator.clipboard&&window.ClipboardItem)await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([plain],{type:'text/plain'})})]);else if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(plain);else throw new Error('clipboard unavailable');alert('تم نسخ '+rows.length+' عائلة. يمكنك لصقها في المحادثة.')}catch(e){const ta=document.createElement('textarea');ta.value=plain;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');alert('تم نسخ القائمة كنص.')}catch(_){alert('تعذر النسخ تلقائياً؛ حاول مرة أخرى.')}ta.remove();}}
+function shareSelectedProgramFamilies(){const rows=programShareRows();if(!rows.length){alert('حدد عائلة واحدة على الأقل للمشاركة.');return}window.open('https://wa.me/?text='+encodeURIComponent(programShareText(rows)),'_blank','noopener');}
+function printSelectedProgramFamilies(){const rows=programShareRows();if(!rows.length){alert('حدد عائلة واحدة على الأقل للطباعة.');return}const w=window.open('','_blank');if(!w){alert('يرجى السماح بفتح نافذة الطباعة.');return}w.document.write('<!doctype html><html dir="rtl"><head><meta charset="utf-8"><title>العوائل المحددة</title><style>body{font-family:Arial,Tahoma,sans-serif;padding:18px;color:#173b33}h2{text-align:center}table{font-size:12px;border-collapse:collapse;width:100%}th,td{border:1px solid #888;padding:7px;text-align:right}th{background:#edf3f1}@page{size:A4 landscape;margin:10mm}</style></head><body><h2>جمعية السيدة فاطمة الخيرية</h2><h3>العوائل المشمولة بالبرنامج — '+rows.length+' عائلة</h3>'+programShareHtml(rows)+'</body></html>');w.document.close();w.focus();setTimeout(()=>w.print(),350);}
 function openProgramDetail(i){
   const x=programs[i]; if(!x)return;
   programSelectedFamilies=normalizeProgramFamilies(x);
+  programShareSelected=new Set();
   const sortedProgramFamilies=sortProgramFamiliesByAddressCode(programSelectedFamilies);
   const rows=sortedProgramFamilies.map((v,idx)=>{
     const f=families.find(z=>Number(z.c)===Number(v.familyCode));
     return `<tr>
-      <td style="padding:9px;text-align:center;border-top:1px solid #edf1ef;font-weight:900">${idx+1}</td>
+      <td style="padding:9px;text-align:center;border-top:1px solid #edf1ef"><input class="program-share-check" type="checkbox" value="${v.familyCode}" onchange="toggleProgramShareOne(this.value,this.checked)"></td><td style="padding:9px;text-align:center;border-top:1px solid #edf1ef;font-weight:900">${idx+1}</td>
       <td style="padding:9px;text-align:center;border-top:1px solid #edf1ef"><label class="program-received"><input type="checkbox" ${v.received?'checked':''} onchange="toggleProgramReceived(${i},${v.familyCode},this.checked)"> استلم</label></td>
       <td style="padding:9px;text-align:right;border-top:1px solid #edf1ef;font-weight:900">${escapeHtml(f?.head||f?.n||'عائلة')}</td>
       <td style="padding:9px;text-align:center;border-top:1px solid #edf1ef">${f?.phone?`<button type="button" class="program-map-btn" title="خيارات التواصل" onclick="openProgramPhone(${JSON.stringify(String(f.phone)).replace(/"/g,'&quot;')})">📞</button>`:'—'}</td>
@@ -6398,19 +6409,19 @@ function openProgramDetail(i){
       <td style="padding:9px;text-align:right;border-top:1px solid #edf1ef">${escapeHtml(f?.address||'غير مسجل')}</td>
       <td style="padding:9px;text-align:right;border-top:1px solid #edf1ef">${escapeHtml(f?.landmark||'غير مسجل')}</td>
     </tr>`;
-  }).join('')||'<tr><td colspan="7" class="empty" style="padding:18px">لا توجد عوائل مرتبطة بهذا البرنامج</td></tr>';
+  }).join('')||'<tr><td colspan="8" class="empty" style="padding:18px">لا توجد عوائل مرتبطة بهذا البرنامج</td></tr>';
   const box=document.createElement('div');
-  box.id='programDetailOverlay';
+  box.id='programDetailOverlay';box.dataset.programIndex=String(i);
   box.style.cssText='position:fixed;inset:0;background:#0006;z-index:30;padding:18px;overflow:auto';
   box.innerHTML=`<div style="max-width:1000px;margin:25px auto;background:#f3f6f5;border-radius:18px;padding:14px">
     <div class="top"><button class="back" onclick="document.getElementById('programDetailOverlay')?.remove()">← رجوع</button><div class="screen-title">${escapeHtml(x.name)}</div></div>
     <div class="card"><div class="sub">${escapeHtml(x.status)} · ${escapeHtml(x.date)}</div><div class="sub" style="margin-top:5px">${escapeHtml(x.details||'بدون وصف')}</div></div>
     <div class="card" style="padding:0;overflow:auto">
       <div style="padding:12px 12px 4px;font-weight:900">العوائل المشمولة بالبرنامج</div>
-      <div class="sub" style="padding:0 12px 10px">هذه القائمة تعرض العوائل التي تم اختيارها للبرنامج فقط.</div>
+      <div class="sub" style="padding:0 12px 10px">هذه القائمة تعرض العوائل التي تم اختيارها للبرنامج فقط.</div><div style="display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:0 12px 10px"><label style="display:flex;align-items:center;gap:5px"><input id="programShareAll" type="checkbox" onchange="toggleProgramShareAll(this.checked)"> تحديد الكل</label><b id="programShareCount">0 عائلة محددة</b><button class="action" type="button" onclick="copySelectedProgramFamilies()">نسخ كجدول</button><button class="action" type="button" onclick="shareSelectedProgramFamilies()">واتساب</button><button class="action" type="button" onclick="printSelectedProgramFamilies()">طباعة / PDF</button></div>
       <table style="width:100%;border-collapse:collapse;min-width:760px;background:#fff">
         <thead><tr style="background:#f0f5f3">
-          <th style="padding:10px;text-align:center">ت</th>
+          <th style="padding:10px;text-align:center">تحديد</th><th style="padding:10px;text-align:center">ت</th>
           <th style="padding:10px;text-align:center">الاستلام</th>
           <th style="padding:10px;text-align:right">رب الأسرة</th>
           <th style="padding:10px;text-align:center">الهاتف</th>
