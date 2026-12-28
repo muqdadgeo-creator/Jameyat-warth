@@ -9,7 +9,7 @@
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#0b121b" name="theme-color"/>
 <title>جمعية السيدة فاطمة عليها السلام الخيرية</title>
-<script>(()=>{try{const v='fatima-v-20261228-role-security-v1';if(localStorage.getItem('warith_app_cache_version')!==v){localStorage.setItem('warith_app_cache_version',v);if('caches'in window)caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))));}}catch(e){}})();</script>
+<script>(()=>{try{const v='fatima-v-20261228-role-security-v2';if(localStorage.getItem('warith_app_cache_version')!==v){localStorage.setItem('warith_app_cache_version',v);if('caches'in window)caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))));}}catch(e){}})();</script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;background:#f3f6f5;color:#193a33;font-family:Tahoma,Arial,sans-serif}
 body{min-height:100vh}.app{max-width:520px;min-height:100vh;margin:auto;background:#f3f6f5}
@@ -7912,9 +7912,9 @@ function warithSyncAllowedEntities(){
     'المالك':Object.keys(WARITH_SYNC_CONFIG).map(k=>WARITH_SYNC_CONFIG[k].entity),
     'مدير الجمعية':Object.keys(WARITH_SYNC_CONFIG).map(k=>WARITH_SYNC_CONFIG[k].entity),
     'مسؤول المالية والتبرعات':['donors','donations','expenses','help','programs','notifications'],
-    'مسؤول العوائل والكشوفات':['families','appeals','help','programs','notifications'],
-    'مسؤول المخزن':['inventory','help','programs','notifications'],
-    'إدخال البيانات':['families','donors','donations','appeals','help','inventory','programs','notifications'],
+    'مسؤول العوائل والكشوفات':['families','appeals','help','programs','expenses','notifications'],
+    'مسؤول المخزن':['inventory','donations','help','programs','expenses','notifications'],
+    'إدخال البيانات':['families','donors','donations','appeals','help','inventory','programs','expenses','notifications'],
     'مشاهد/قارئ':[]
   };
   return new Set(access[role]||[]);
@@ -7922,6 +7922,12 @@ function warithSyncAllowedEntities(){
 function warithSyncCanAccessEntity(entity){return warithSyncAllowedEntities().has(String(entity||''))}
 function warithSyncPurgeDisallowedLocalData(){
   const allowed=warithSyncAllowedEntities();
+  const role=normalizeRole(currentUser()?.role||'');
+  if(role==='مسؤول المخزن'&&Array.isArray(donations)){
+    const inKind=donations.filter(x=>['مواد','جهاز'].includes(String(x?.type||'')));
+    donations=inKind;
+    warithSyncOriginalSetItem('warith_donations',JSON.stringify(inKind));
+  }
   for(const cfg of Object.values(WARITH_SYNC_CONFIG)){
     if(allowed.has(cfg.entity))continue;
     try{
