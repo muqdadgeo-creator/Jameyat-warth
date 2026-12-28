@@ -26,7 +26,8 @@ function nav(row){
  window.open('https://www.google.com/maps/dir/?api=1'+origin+'&destination='+destination+'&travelmode=driving','_blank','noopener');
 }
 function normAddress(v){return String(v||'').toLowerCase().replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/[ـ]/g,'').replace(/[،,]/g,' ').replace(/\s+/g,' ').trim();}
-function visibleRows(){const base=filteredRows||rows;if(selectedFamilyCode!==null)return base.filter(r=>String(r.code)===String(selectedFamilyCode));return base;}
+function mapRows(){return filteredRows||rows;}
+function visibleRows(){const base=mapRows();if(selectedFamilyCode!==null)return base.filter(r=>String(r.code)===String(selectedFamilyCode));return base;}
 function clearAreaSearch(){selectedFamilyCode=null;addressFilterTerm='';filteredRows=null;searchCenter=null;startPoint=null;if(radiusLayer&&map){map.removeLayer(radiusLayer);radiusLayer=null;}if(route&&map){map.removeLayer(route);route=null;}if($('fdmAddressSearch'))$('fdmAddressSearch').value='';$('fdmSearchResults').innerHTML='';$('fdmSelectedPlace').innerHTML='';$('fdmStatus').textContent='';render();if(map){const located=rows.filter(r=>r.coords);if(located.length)map.fitBounds(L.featureGroup(located.map(r=>L.marker([r.coords.lat,r.coords.lon]))).getBounds().pad(.15));}}
 function stats(){let v=rows.filter(x=>x.visited).length,l=rows.filter(x=>x.coords).length;$('fdmStats').textContent=rows.length+' عائلة · '+l+' مواقع · '+v+' تمت زيارتها · '+(rows.length-v)+' متبقية';}
 function render(){
@@ -63,7 +64,7 @@ function selectFamilyFromMarker(row){
 function drawMarkers(){
  if(!map||!markers)return;
  markers.clearLayers();
- visibleRows().filter(r=>r.coords).forEach(r=>{
+ mapRows().filter(r=>r.coords).forEach(r=>{
   const selected=selectedFamilyCode!==null&&String(r.code)===String(selectedFamilyCode);
   const marker=L.circleMarker([r.coords.lat,r.coords.lon],{radius:selected?13:9,color:selected?'#facc15':'#fff',weight:selected?4:2,fillColor:r.visited?'#16a34a':'#dc2626',fillOpacity:1}).addTo(markers);
   marker.bindPopup('<b>'+esc(familyName(r.family))+'</b><br>'+(r.visited?'تمت الزيارة':'لم تتم الزيارة'));
