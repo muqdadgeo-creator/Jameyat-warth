@@ -37,7 +37,7 @@ async function openMap(){let detail=$('programDetailOverlay');if(!detail)return;
  try{await loadMap();map=L.map('fdmMap').setView([30.5085,47.7804],11);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);markers=L.featureGroup().addTo(map);drawMarkers();let located=rows.filter(r=>r.coords);if(located.length)map.fitBounds(markers.getBounds().pad(.15));setTimeout(()=>map.invalidateSize(),200);}catch(e){$('fdmStatus').textContent='تعذر تحميل الخريطة. تحقق من الاتصال بالإنترنت.';}
 }
 
-let chosenPlace=null, chosenStreet=null, routeOptions=[], selectedRoute=0, routeExtraLayers=[];
+let chosenPlace=null, chosenStreet=null, routeOptions=[], selectedRoute=0, routeExtraLayers=[], streetLayer=null;
 function clearRouteLayers(){if(map&&routeExtraLayers.length)routeExtraLayers.forEach(x=>map.removeLayer(x));routeExtraLayers=[];}
 async function searchAddress(){
  const q=$('fdmAddressSearch')?.value.trim();if(!q)return;
@@ -94,6 +94,7 @@ function chooseRoute(i){
 }
 async function buildSmartRoute(){
  if(!chosenPlace)return;
+ if(streetLayer&&map){map.removeLayer(streetLayer);streetLayer=null;}
  if(!pos){$('fdmStatus').textContent='حدد موقعك الحالي أولاً.';locate();return;}
  $('fdmStatus').textContent='جارٍ استخراج امتداد الشارع وحساب المسارات…';
  clearRouteLayers();
@@ -102,8 +103,7 @@ async function buildSmartRoute(){
  if(chosenStreet?.length){
   const first=chosenStreet[0],last=chosenStreet[chosenStreet.length-1];
   target=dist(pos,first)<dist(pos,last)?first:last;
-  const streetLine=L.polyline(chosenStreet.map(p=>[p.lat,p.lon]),{color:'#f59e0b',weight:7,opacity:.9}).addTo(map);
-  routeExtraLayers.push(streetLine);
+  streetLayer=L.polyline(chosenStreet.map(p=>[p.lat,p.lon]),{color:'#f59e0b',weight:7,opacity:.9}).addTo(map);
   L.circleMarker([target.lat,target.lon],{radius:8,color:'#fff',weight:2,fillColor:'#f59e0b',fillOpacity:1}).addTo(map).bindPopup('بداية امتداد الشارع المختار');
   L.circleMarker([chosenStreet[chosenStreet.length-1].lat,chosenStreet[chosenStreet.length-1].lon],{radius:7,color:'#fff',weight:2,fillColor:'#7c3aed',fillOpacity:1}).addTo(map).bindPopup('نهاية الشارع');
  }
