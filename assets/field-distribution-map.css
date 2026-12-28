@@ -72,3 +72,12 @@ html[data-warith-theme="black"] .fdm-turns{border-color:#ffffff30}
 .fdm-filter-banner{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;margin:0 0 8px;border:1px solid #d4aa48;border-radius:12px;background:rgba(212,170,72,.12);font-size:12px}
 .fdm-filter-banner button{border:1px solid #ffffff40;border-radius:9px;background:#203140;color:#fff;padding:7px 10px;font:inherit;white-space:nowrap}
 .fdm-empty-filter{padding:18px;text-align:center;color:#aebdca}
+
+/* Minimal start-point header: remove all explanatory text above the map */
+.fdm-shell .fdm-quiet-status,
+.fdm-shell #fdmSelectedPlace,
+.fdm-shell #fdmRouteChoices,
+.fdm-shell #fdmStats{display:none!important}
+.fdm-shell .fdm-search-panel{padding-bottom:5px!important;margin-bottom:0!important}
+.fdm-shell .fdm-layout{margin-top:0!important;padding-top:0!important}
+.fdm-shell #fdmSearchResults:empty{display:none!important}
