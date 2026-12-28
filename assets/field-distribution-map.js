@@ -33,9 +33,95 @@ async function rank(){
 }
 function locate(){if(!navigator.geolocation){$('fdmStatus').textContent='المتصفح لا يدعم تحديد الموقع.';return;}$('fdmStatus').textContent='بانتظار إذن الموقع…';navigator.geolocation.getCurrentPosition(async p=>{pos={lat:p.coords.latitude,lon:p.coords.longitude};await rank();},e=>{$('fdmStatus').textContent=e.code===1?'تم رفض إذن الموقع. فعّل صلاحية الموقع.':'تعذر تحديد موقعك؛ تحقق من GPS وحاول مرة أخرى.';},{enableHighAccuracy:true,timeout:20000,maximumAge:0});}
 async function openMap(){let detail=$('programDetailOverlay');if(!detail)return;idx=+detail.dataset.programIndex;let p=programs[idx];if(!p)return;let sel=normalizeProgramFamilies(p),vis=Array.isArray(p.fieldVisits)?p.fieldVisits:[];rows=sel.map(v=>{let f=families.find(z=>+z.c===+v.familyCode);return f?{code:+v.familyCode,family:f,coords:coords(f.map||f.googleMaps||f.maps),visited:vis.some(x=>+x.familyCode===+v.familyCode),distanceText:''}:null;}).filter(Boolean);
- let o=document.createElement('div');o.id='fdmOverlay';o.className='fdm-overlay';o.innerHTML='<section class="fdm-shell" dir="rtl"><header><div><b>🗺️ الخريطة الميدانية</b><small>'+esc(p.name||'')+'</small></div><button id="fdmClose">✕</button></header><div class="fdm-toolbar"><button class="action primary" id="fdmLocate">📍 موقعي الحالي</button><button class="action" id="fdmRefresh">↻ تحديث الأولوية</button><span id="fdmStatus">تم تحميل مواقع العوائل. حدد موقعك لحساب الأولوية.</span></div><div id="fdmStats"></div><div class="fdm-layout"><div id="fdmMap"></div><aside><b>أولوية الزيارة</b><div id="fdmList"></div></aside></div><footer>🟢 تمت الزيارة　 🔴 لم تتم الزيارة　 🟡 موقع غير محدد</footer></section>';document.body.appendChild(o);$('fdmClose').onclick=close;$('fdmLocate').onclick=locate;$('fdmRefresh').onclick=()=>pos?rank():locate();o.onclick=e=>{if(e.target===o)close();};render();
+ let o=document.createElement('div');o.id='fdmOverlay';o.className='fdm-overlay';o.innerHTML='<section class="fdm-shell" dir="rtl"><header><div><b>🗺️ الخريطة الميدانية</b><small>'+esc(p.name||'')+'</small></div><button id="fdmClose">✕</button></header><div class="fdm-search-panel"><div class="fdm-search-line"><input id="fdmAddressSearch" type="search" placeholder="ابحث عن منطقة أو شارع أو عنوان في البصرة…" autocomplete="off"><button class="action primary" id="fdmSearchBtn">بحث</button><button class="action" id="fdmLocate">📍 موقعي</button></div><div id="fdmSearchResults"></div><div id="fdmSelectedPlace"></div></div><div class="fdm-toolbar"><button class="action" id="fdmRefresh">↻ تحديث أولوية العوائل</button><span id="fdmStatus">ابحث عن الشارع أو المنطقة التي تريد بدء التوزيع منها.</span></div><div id="fdmRouteChoices"></div><div id="fdmStats"></div><div class="fdm-layout"><div id="fdmMap"></div><aside><b>أولوية الزيارة</b><div id="fdmList"></div></aside></div><footer>🟢 تمت الزيارة　 🔴 لم تتم الزيارة　 🟡 موقع غير محدد</footer></section>';document.body.appendChild(o);$('fdmClose').onclick=close;$('fdmLocate').onclick=locate;$('fdmRefresh').onclick=()=>pos?rank():locate();$('fdmSearchBtn').onclick=searchAddress;$('fdmAddressSearch').addEventListener('keydown',e=>{if(e.key==='Enter')searchAddress();});$('fdmAddressSearch').addEventListener('input',()=>{clearTimeout(window.__fdmSearchTimer);window.__fdmSearchTimer=setTimeout(()=>{if($('fdmAddressSearch').value.trim().length>=3)searchAddress();},700);});o.onclick=e=>{if(e.target===o)close();};render();
  try{await loadMap();map=L.map('fdmMap').setView([30.5085,47.7804],11);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);markers=L.featureGroup().addTo(map);drawMarkers();let located=rows.filter(r=>r.coords);if(located.length)map.fitBounds(markers.getBounds().pad(.15));setTimeout(()=>map.invalidateSize(),200);}catch(e){$('fdmStatus').textContent='تعذر تحميل الخريطة. تحقق من الاتصال بالإنترنت.';}
 }
+
+let chosenPlace=null, chosenStreet=null, routeOptions=[], selectedRoute=0, routeExtraLayers=[];
+function clearRouteLayers(){if(map&&routeExtraLayers.length)routeExtraLayers.forEach(x=>map.removeLayer(x));routeExtraLayers=[];}
+async function searchAddress(){
+ const q=$('fdmAddressSearch')?.value.trim();if(!q)return;
+ $('fdmStatus').textContent='جارٍ البحث عن العنوان…';$('fdmSearchResults').innerHTML='';
+ try{
+  const url='https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&namedetails=1&extratags=1&limit=7&countrycodes=iq&q='+encodeURIComponent(q);
+  const res=await fetch(url,{headers:{'Accept-Language':'ar'}});
+  if(!res.ok)throw Error('search');
+  const data=await res.json();
+  if(!data.length){$('fdmStatus').textContent='لم نعثر على نتائج. جرّب اسم شارع أو منطقة أقرب.';return;}
+  $('fdmSearchResults').innerHTML=data.map((x,i)=>{
+   const title=x.name||x.display_name.split(',')[0],sub=x.display_name;
+   return '<button type="button" class="fdm-search-result" data-result="'+i+'"><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></button>';
+  }).join('');
+  $('fdmSearchResults').querySelectorAll('[data-result]').forEach(b=>b.onclick=()=>selectAddress(data[+b.dataset.result]));
+  $('fdmStatus').textContent='اختر العنوان الصحيح من النتائج.';
+ }catch(e){$('fdmStatus').textContent='تعذر البحث حالياً. تحقق من الاتصال وحاول مجدداً.';}
+}
+async function selectAddress(item){
+ chosenPlace={lat:+item.lat,lon:+item.lon,name:item.name||item.display_name.split(',')[0],display:item.display_name,osmType:item.osm_type,osmId:item.osm_id,className:item.class,type:item.type,bbox:item.boundingbox};
+ $('fdmSelectedPlace').innerHTML='<b>نقطة الانطلاق المختارة:</b> '+esc(chosenPlace.name)+'<small>'+esc(chosenPlace.display)+'</small><button class="action primary" id="fdmBuildRoute">ارسم مسار الوصول والشارع</button>';
+ $('fdmSearchResults').innerHTML='';
+ $('fdmBuildRoute').onclick=buildSmartRoute;
+ if(map){L.marker([chosenPlace.lat,chosenPlace.lon]).addTo(markers).bindPopup('<b>'+esc(chosenPlace.name)+'</b><br>نقطة الانطلاق المختارة').openPopup();map.setView([chosenPlace.lat,chosenPlace.lon],15);}
+ $('fdmStatus').textContent='تم اختيار الموقع. حدّد موقعك الحالي لرسم مسار الوصول.';
+ if(!pos)locate();
+}
+async function getStreetGeometry(place){
+ if(!place||place.osmType!=='way'||!place.osmId)return null;
+ try{
+  const query='[out:json][timeout:15];way('+place.osmId+');out geom;';
+  const res=await fetch('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(query));
+  if(!res.ok)throw Error('overpass');
+  const data=await res.json(),way=data.elements?.[0];
+  if(!way?.geometry||way.geometry.length<2)return null;
+  return way.geometry.map(p=>({lat:p.lat,lon:p.lon}));
+ }catch(e){return null;}
+}
+function showRouteChoices(routes){
+ routeOptions=routes||[];selectedRoute=0;
+ const el=$('fdmRouteChoices');if(!el)return;
+ if(!routeOptions.length){el.innerHTML='';return;}
+ el.innerHTML='<div class="fdm-route-title">مسارات الوصول البديلة</div>'+routeOptions.map((r,i)=>'<button type="button" class="fdm-route-choice '+(i===0?'active':'')+'" data-route="'+i+'"><b>'+(i===0?'المسار الأساسي':'مسار بديل '+i)+'</b><small>'+fmt(r.distance)+' · '+Math.round(r.duration/60)+' دقيقة</small></button>').join('');
+ el.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>chooseRoute(+b.dataset.route));
+}
+function chooseRoute(i){
+ selectedRoute=i;clearRouteLayers();
+ routeOptions.forEach((r,n)=>{
+  const line=L.geoJSON(r.geometry,{style:{color:n===i?'#2563eb':'#94a3b8',weight:n===i?7:4,opacity:n===i?.95:.65,dashArray:n===i?null:'7 7'}}).addTo(map);
+  routeExtraLayers.push(line);
+ });
+ $('fdmRouteChoices')?.querySelectorAll('[data-route]').forEach(b=>b.classList.toggle('active',+b.dataset.route===i));
+ if(routeOptions[i])map.fitBounds(L.geoJSON(routeOptions[i].geometry).getBounds().pad(.12));
+}
+async function buildSmartRoute(){
+ if(!chosenPlace)return;
+ if(!pos){$('fdmStatus').textContent='حدد موقعك الحالي أولاً.';locate();return;}
+ $('fdmStatus').textContent='جارٍ استخراج امتداد الشارع وحساب المسارات…';
+ clearRouteLayers();
+ chosenStreet=await getStreetGeometry(chosenPlace);
+ let target=chosenPlace;
+ if(chosenStreet?.length){
+  const first=chosenStreet[0],last=chosenStreet[chosenStreet.length-1];
+  target=dist(pos,first)<dist(pos,last)?first:last;
+  const streetLine=L.polyline(chosenStreet.map(p=>[p.lat,p.lon]),{color:'#f59e0b',weight:7,opacity:.9}).addTo(map);
+  routeExtraLayers.push(streetLine);
+  L.circleMarker([target.lat,target.lon],{radius:8,color:'#fff',weight:2,fillColor:'#f59e0b',fillOpacity:1}).addTo(map).bindPopup('بداية امتداد الشارع المختار');
+  L.circleMarker([chosenStreet[chosenStreet.length-1].lat,chosenStreet[chosenStreet.length-1].lon],{radius:7,color:'#fff',weight:2,fillColor:'#7c3aed',fillOpacity:1}).addTo(map).bindPopup('نهاية الشارع');
+ }
+ try{
+  const url='https://router.project-osrm.org/route/v1/driving/'+pos.lon+','+pos.lat+';'+target.lon+','+target.lat+'?alternatives=3&overview=full&geometries=geojson&steps=true';
+  const res=await fetch(url);if(!res.ok)throw Error('routing');
+  const data=await res.json();if(data.code!=='Ok'||!data.routes?.length)throw Error('no routes');
+  showRouteChoices(data.routes);
+  chooseRoute(0);
+  const distText=fmt(data.routes[0].distance),dur=Math.round(data.routes[0].duration/60);
+  $('fdmStatus').textContent='المسار الأساسي إلى بداية الشارع: '+distText+' · '+dur+' دقيقة. الخط البرتقالي يوضح امتداد الشارع المختار.';
+  if(chosenStreet?.length){
+   const wayCoords=chosenStreet.map(p=>[p.lat,p.lon]);
+   const fit=L.featureGroup([L.polyline(wayCoords),...routeExtraLayers]);map.fitBounds(fit.getBounds().pad(.12));
+  }
+ }catch(e){$('fdmStatus').textContent='تعذر حساب مسار القيادة. بقي امتداد الشارع ظاهراً إن توفر، ويمكن فتح الملاحة الخارجية.';}
+}
+
 function inject(){let d=$('programDetailOverlay'),bar=$('programShareCount')?.parentElement;if(!d||!bar||$('fdmOpenButton'))return;let b=document.createElement('button');b.id='fdmOpenButton';b.type='button';b.className='action primary';b.textContent='🗺️ الخريطة الميدانية';b.onclick=openMap;bar.appendChild(b);}
 function start(){new MutationObserver(inject).observe(document.body,{childList:true,subtree:true});inject();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
