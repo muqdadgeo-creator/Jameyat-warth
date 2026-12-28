@@ -40,27 +40,46 @@ async function openMap(){let detail=$('programDetailOverlay');if(!detail)return;
 let chosenPlace=null, chosenStreet=null, routeOptions=[], selectedRoute=0, routeExtraLayers=[], streetLayer=null;
 function clearRouteLayers(){if(map&&routeExtraLayers.length)routeExtraLayers.forEach(x=>map.removeLayer(x));routeExtraLayers=[];}
 async function searchAddress(){
- const q=$('fdmAddressSearch')?.value.trim();if(!q)return;
+ const input=$('fdmAddressSearch'),q=input?.value.trim();if(!q)return;
  $('fdmStatus').textContent='جارٍ البحث عن العنوان…';$('fdmSearchResults').innerHTML='';
+ const bias=pos||{lat:30.5085,lon:47.7804};
+ const timeoutFetch=async url=>{
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+  try{const res=await fetch(url,{signal:controller.signal,headers:{'Accept':'application/json'}});if(!res.ok)throw Error('HTTP '+res.status);return await res.json();}
+  finally{clearTimeout(timer);}
+ };
+ let data=[],errors=[];
+ // المصدر الأول: Photon، مع توجيه النتائج نحو البصرة.
  try{
-  const bias=pos||{lat:30.5085,lon:47.7804};
   const url='https://photon.komoot.io/api/?limit=8&lang=ar&lat='+bias.lat+'&lon='+bias.lon+'&q='+encodeURIComponent(q);
-  const res=await fetch(url);
-  if(!res.ok)throw Error('search');
-  const raw=await res.json();
-  const data=(raw.features||[]).map(feature=>{
+  const raw=await timeoutFetch(url);
+  data=(raw.features||[]).map(feature=>{
    const p=feature.properties||{},xy=feature.geometry?.coordinates||[];
    const parts=[p.name,p.street,p.district,p.city,p.county,p.state,p.country].filter((v,i,a)=>v&&a.indexOf(v)===i);
-   return {lat:xy[1],lon:xy[0],name:p.name||p.street||p.city||'موقع',display_name:parts.join('، '),osm_type:p.osm_type==='W'?'way':p.osm_type==='R'?'relation':p.osm_type,osm_id:p.osm_id,class:p.osm_key,type:p.osm_value};
+   return {lat:+xy[1],lon:+xy[0],name:p.name||p.street||p.city||'موقع',display_name:parts.join('، '),osm_type:p.osm_type==='W'?'way':p.osm_type==='R'?'relation':p.osm_type,osm_id:p.osm_id,class:p.osm_key,type:p.osm_value};
   }).filter(x=>Number.isFinite(x.lat)&&Number.isFinite(x.lon));
-  if(!data.length){$('fdmStatus').textContent='لم نعثر على نتائج. جرّب اسم شارع أو منطقة أقرب.';return;}
-  $('fdmSearchResults').innerHTML=data.map((x,i)=>{
-   const title=x.name||x.display_name.split('،')[0],sub=x.display_name;
-   return '<button type="button" class="fdm-search-result" data-result="'+i+'"><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></button>';
-  }).join('');
-  $('fdmSearchResults').querySelectorAll('[data-result]').forEach(b=>b.onclick=()=>selectAddress(data[+b.dataset.result]));
-  $('fdmStatus').textContent='اختر العنوان الصحيح من النتائج.';
- }catch(e){$('fdmStatus').textContent='تعذر البحث حالياً. تحقق من الاتصال وحاول مجدداً.';}
+ }catch(e){errors.push('Photon: '+(e.name==='AbortError'?'انتهت مهلة الاتصال':e.message||'فشل الاتصال'));}
+ // المصدر الاحتياطي: Nominatim من OpenStreetMap.
+ if(!data.length){
+  try{
+   const params=new URLSearchParams({q:q+', البصرة، العراق',format:'jsonv2',addressdetails:'1',limit:'8','accept-language':'ar',countrycodes:'iq',viewbox:'47.25,31.15,48.35,29.65'});
+   const raw=await timeoutFetch('https://nominatim.openstreetmap.org/search?'+params.toString());
+   data=(raw||[]).map(x=>{
+    const a=x.address||{},parts=[x.name,a.road,a.neighbourhood,a.suburb,a.city||a.town||a.village,a.state,a.country].filter((v,i,z)=>v&&z.indexOf(v)===i);
+    return {lat:+x.lat,lon:+x.lon,name:x.name||a.road||a.neighbourhood||a.suburb||'موقع',display_name:parts.join('، ')||x.display_name,osm_type:x.osm_type,osm_id:x.osm_id,class:x.class,type:x.type,boundingbox:x.boundingbox};
+   }).filter(x=>Number.isFinite(x.lat)&&Number.isFinite(x.lon));
+  }catch(e){errors.push('Nominatim: '+(e.name==='AbortError'?'انتهت مهلة الاتصال':e.message||'فشل الاتصال'));}
+ }
+ if(!data.length){
+  $('fdmStatus').textContent=errors.length===2?'تعذر الاتصال بخدمتي البحث الجغرافي. اتصال الجمعية بالسحابة سليم، لكن خدمتي الخرائط لا تستجيبان حالياً. حاول بعد قليل.':'لم نعثر على نتائج لهذا العنوان في البصرة. جرّب اسماً أوضح أو أضف اسم المنطقة.';
+  return;
+ }
+ $('fdmSearchResults').innerHTML=data.map((x,i)=>{
+  const title=x.name||x.display_name.split('،')[0],sub=x.display_name;
+  return '<button type="button" class="fdm-search-result" data-result="'+i+'"><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></button>';
+ }).join('');
+ $('fdmSearchResults').querySelectorAll('[data-result]').forEach(b=>b.onclick=()=>selectAddress(data[+b.dataset.result]));
+ $('fdmStatus').textContent='اختر العنوان الصحيح من النتائج.';
 }
 async function selectAddress(item){
  chosenPlace={lat:+item.lat,lon:+item.lon,name:item.name||item.display_name.split(',')[0],display:item.display_name,osmType:item.osm_type,osmId:item.osm_id,className:item.class,type:item.type,bbox:item.boundingbox};
