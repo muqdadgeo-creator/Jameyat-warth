@@ -81,3 +81,6 @@ html[data-warith-theme="black"] .fdm-turns{border-color:#ffffff30}
 .fdm-shell .fdm-search-panel{padding-bottom:5px!important;margin-bottom:0!important}
 .fdm-shell .fdm-layout{margin-top:0!important;padding-top:0!important}
 .fdm-shell #fdmSearchResults:empty{display:none!important}
+
+.fdm-filter-banner{flex-wrap:wrap}
+.fdm-filter-banner button{cursor:pointer}
