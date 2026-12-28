@@ -24,8 +24,7 @@ async function rank(){
   if(dest.length>45)throw Error('limit');
   let pts=[pos].concat(dest.map(r=>r.coords)),cs=pts.map(p=>p.lon+','+p.lat).join(';');
   let res=await fetch('https://router.project-osrm.org/table/v1/driving/'+cs+'?annotations=distance,duration'),d=await res.json();if(d.code!=='Ok')throw Error('route');
-  dest.forEach((r,i)=>{r.road=d.durations[0][i+1];r.distanceText=d.distances[0][i+1]==null?'المسار غير متاح':fmt(d.distances[0][i+1])+' · '+Math.round(r.road/60)+' دقيقة';});
-  dest.sort((a,b)=>(a.road??Infinity)-(b.road??Infinity));
+  let remaining=dest.map((r,i)=>({r,node:i+1})),ordered=[],from=0;while(remaining.length){let best=0,bestTime=Infinity;remaining.forEach((x,i)=>{let t=d.durations[from]?.[x.node];if(t!=null&&t<bestTime){bestTime=t;best=i;}});let chosen=remaining.splice(best,1)[0],r=chosen.r;r.road=bestTime;r.distanceText=d.distances[from]?.[chosen.node]==null?'المسار غير متاح':fmt(d.distances[from][chosen.node])+' · '+Math.round(bestTime/60)+' دقيقة من النقطة السابقة';ordered.push(r);from=chosen.node;}dest=ordered;
   rows=rows.filter(r=>r.visited).concat(dest,rows.filter(r=>!r.coords));
   if(dest.length<25){let all=[pos].concat(dest.map(r=>r.coords)),s=all.map(p=>p.lon+','+p.lat).join(';'),rr=await fetch('https://router.project-osrm.org/route/v1/driving/'+s+'?overview=full&geometries=geojson&steps=false'),rd=await rr.json();if(rd.routes?.[0]){if(route)map.removeLayer(route);route=L.geoJSON(rd.routes[0].geometry,{style:{color:'#2563eb',weight:5}}).addTo(map);map.fitBounds(route.getBounds().pad(.1));}}
   $('fdmStatus').textContent='الأولوية مرتبة حسب زمن الطريق بالسيارة. الأوقات تقديرية.';
