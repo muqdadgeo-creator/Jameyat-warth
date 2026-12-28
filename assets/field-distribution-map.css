@@ -84,3 +84,6 @@ html[data-warith-theme="black"] .fdm-turns{border-color:#ffffff30}
 
 .fdm-filter-banner{flex-wrap:wrap}
 .fdm-filter-banner button{cursor:pointer}
+
+/* Geographic search radius */
+.fdm-shell .fdm-filter-banner{border-color:#d4a63a}
