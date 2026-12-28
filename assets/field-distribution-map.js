@@ -108,16 +108,23 @@ async function routeToFamily(row){
  try{const u='https://router.project-osrm.org/route/v1/driving/'+startPoint.lon+','+startPoint.lat+';'+row.coords.lon+','+row.coords.lat+'?overview=full&geometries=geojson&steps=false';const res=await fetch(u);if(!res.ok)throw Error('route');const d=await res.json();if(d.code!=='Ok'||!d.routes?.[0])throw Error('route');if(route&&map)map.removeLayer(route);route=L.geoJSON(d.routes[0].geometry,{style:{color:'#2563eb',weight:6,opacity:.92}}).addTo(map);map.fitBounds(route.getBounds().pad(.14));$('fdmStatus').textContent='المسافة من نقطة الانطلاق: '+fmt(d.routes[0].distance)+' · '+Math.max(1,Math.round(d.routes[0].duration/60))+' دقيقة تقريباً.';}catch(e){$('fdmStatus').textContent='تعذر رسم المسار حالياً. يمكنك استخدام زر الملاحة الخارجية.';}
 }
 function locate(){
- if(!navigator.geolocation){$('fdmStatus').textContent='المتصفح لا يدعم تحديد الموقع.';return;}
- $('fdmStatus').textContent='جارٍ تحديد موقعك الحالي… (لن يغيّر ترتيب العوائل)';
+ if(!navigator.geolocation){$('fdmStatus').textContent='المتصفح لا يدعم تحديد الموقع. افتح الموقع من متصفح حديث.';return;}
+ if(!map){$('fdmStatus').textContent='الخريطة لم تكتمل بعد؛ حاول مرة أخرى.';return;}
+ const button=$('fdmLocate');if(button){button.disabled=true;button.setAttribute('aria-busy','true');}
+ $('fdmStatus').textContent='جارٍ تحديد موقعك الحالي… وافق على طلب إذن الموقع إذا ظهر.';
  navigator.geolocation.getCurrentPosition(p=>{
   pos={lat:p.coords.latitude,lon:p.coords.longitude};
-  if(window.L&&map){
-   if(window.__fdmUserMarker)map.removeLayer(window.__fdmUserMarker);
-   window.__fdmUserMarker=L.circleMarker([pos.lat,pos.lon],{radius:8,color:'#fff',weight:3,fillColor:'#2563eb',fillOpacity:1}).addTo(map).bindPopup('موقعك الحالي — لا يُستخدم لترتيب العوائل');
-  }
-  $('fdmStatus').textContent='تم تحديد موقعك الحالي. ترتيب العوائل ما زال معتمداً على نقطة الانطلاق المختارة.';
- },e=>{$('fdmStatus').textContent=e.code===1?'تم رفض إذن الموقع. فعّل صلاحية الموقع.':'تعذر تحديد موقعك الحالي؛ ترتيب العوائل لا يتأثر بذلك.';},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+  if(window.__fdmUserMarker)map.removeLayer(window.__fdmUserMarker);
+  window.__fdmUserMarker=L.circleMarker([pos.lat,pos.lon],{radius:10,color:'#fff',weight:3,fillColor:'#2563eb',fillOpacity:1}).addTo(map).bindPopup('📍 موقعك الحالي');
+  map.setView([pos.lat,pos.lon],16,{animate:true});
+  setTimeout(()=>{map.invalidateSize();window.__fdmUserMarker?.openPopup();},150);
+  $('fdmStatus').textContent='تم تحديد موقعك الحالي والانتقال إليه على الخريطة. هذا الموقع لا يغيّر نقطة الانطلاق ولا ترتيب العوائل.';
+  if(button){button.disabled=false;button.removeAttribute('aria-busy');}
+ },e=>{
+  const msg=e.code===1?'لم يُسمح بالوصول إلى الموقع. فعّل إذن الموقع للمتصفح ولموقع fazahraa.org ثم أعد المحاولة.':e.code===2?'تعذر تحديد موقع الجهاز. فعّل GPS وتحقق من إعدادات الموقع.':'انتهت مهلة تحديد الموقع. تأكد من تشغيل GPS ثم حاول مرة أخرى.';
+  $('fdmStatus').textContent=msg;
+  if(button){button.disabled=false;button.removeAttribute('aria-busy');}
+ },{enableHighAccuracy:true,timeout:30000,maximumAge:0});
 }
 async function openMap(){let detail=$('programDetailOverlay');if(!detail)return;idx=+detail.dataset.programIndex;let p=programs[idx];if(!p)return;let sel=normalizeProgramFamilies(p),vis=Array.isArray(p.fieldVisits)?p.fieldVisits:[];rows=sel.map(v=>{let f=families.find(z=>+z.c===+v.familyCode);return f?{code:+v.familyCode,family:f,coords:coords(f.map||f.googleMaps||f.maps),visited:vis.some(x=>+x.familyCode===+v.familyCode),distanceText:''}:null;}).filter(Boolean);
  startPoint=null;chosenPlace=null;selectedFamilyCode=null;filteredRows=null;searchCenter=null;addressFilterTerm='';radiusLayer=null;searchRadiusKm=5;let o=document.createElement('div');o.id='fdmOverlay';o.className='fdm-overlay';o.innerHTML='<section class="fdm-shell" dir="rtl"><button id="fdmClose" class="fdm-close-icon" type="button" title="إغلاق الخريطة" aria-label="إغلاق الخريطة">×</button><div class="fdm-search-panel"><div class="fdm-search-line"><input id="fdmAddressSearch" type="search" placeholder="نقطة الانطلاق" autocomplete="off"><button class="fdm-icon-btn primary" id="fdmSearchBtn" type="button" title="بحث" aria-label="بحث">⌕</button><button class="fdm-icon-btn" id="fdmLocate" type="button" title="موقعي الحالي" aria-label="موقعي الحالي">📍</button><button class="fdm-icon-btn" id="fdmRefresh" type="button" title="تحديث أولوية العوائل" aria-label="تحديث أولوية العوائل">↻</button></div><div id="fdmSearchResults"></div><div id="fdmSelectedPlace"></div></div><div class="fdm-toolbar fdm-quiet-status" aria-live="polite"><span id="fdmStatus"></span></div><div id="fdmRouteChoices"></div><div id="fdmStats"></div><div class="fdm-layout"><div id="fdmMap"></div><aside><b>أولوية الزيارة</b><div id="fdmList"></div></aside></div><footer>🟢 تمت الزيارة　 🔴 لم تتم الزيارة　 🟡 موقع غير محدد</footer></section>';document.body.appendChild(o);$('fdmClose').onclick=close;$('fdmLocate').onclick=locate;$('fdmRefresh').onclick=rank;$('fdmSearchBtn').onclick=searchAddress;$('fdmAddressSearch').addEventListener('keydown',e=>{if(e.key==='Enter')searchAddress();});$('fdmAddressSearch').addEventListener('input',()=>{clearTimeout(window.__fdmSearchTimer);if(!$('fdmAddressSearch').value.trim()){clearAreaSearch();return;}window.__fdmSearchTimer=setTimeout(()=>{if($('fdmAddressSearch').value.trim().length>=3)searchAddress();},700);});o.onclick=e=>{if(e.target===o)close();};render();
