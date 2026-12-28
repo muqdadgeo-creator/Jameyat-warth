@@ -1,7 +1,7 @@
 (()=> {
 'use strict';
 const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let rows=[],idx=-1,pos=null,map=null,markers=null,route=null,startPoint=null,selectedFamilyCode=null;
+let rows=[],idx=-1,pos=null,map=null,markers=null,route=null,startPoint=null,selectedFamilyCode=null,addressFilterTerm='';
 function coords(raw){const s=String(raw||'');let m=s.match(/[?&](?:query|q)=(-?\d+(?:\.\d+)?)(?:%2C|,)(-?\d+(?:\.\d+)?)/i)||s.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/)||s.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);if(!m)return null;let a=+m[1],b=+m[2];return Math.abs(a)<=90&&Math.abs(b)<=180?{lat:a,lon:b}:null;}
 function familyName(f){return f?.head||f?.n||('العائلة '+f?.c);}
 function loadMap(){if(window.L)return Promise.resolve();if(window.__fdmLoad)return window.__fdmLoad;window.__fdmLoad=new Promise((ok,no)=>{let l=document.createElement('link');l.rel='stylesheet';l.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(l);let s=document.createElement('script');s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';s.onload=ok;s.onerror=no;document.head.appendChild(s);});return window.__fdmLoad;}
@@ -25,10 +25,12 @@ function nav(row){
  const origin=startPoint?'&origin='+encodeURIComponent(startPoint.lat+','+startPoint.lon):'';
  window.open('https://www.google.com/maps/dir/?api=1'+origin+'&destination='+destination+'&travelmode=driving','_blank','noopener');
 }
+function normAddress(v){return String(v||'').toLowerCase().replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/[ـ]/g,'').replace(/[،,]/g,' ').replace(/\s+/g,' ').trim();}
+function visibleRows(){if(selectedFamilyCode!==null)return rows.filter(r=>String(r.code)===String(selectedFamilyCode));if(addressFilterTerm)return rows.filter(r=>normAddress(r.family?.address).includes(addressFilterTerm));return rows;}
 function stats(){let v=rows.filter(x=>x.visited).length,l=rows.filter(x=>x.coords).length;$('fdmStats').textContent=rows.length+' عائلة · '+l+' مواقع · '+v+' تمت زيارتها · '+(rows.length-v)+' متبقية';}
 function render(){
- const displayRows=selectedFamilyCode===null?rows:rows.filter(r=>String(r.code)===String(selectedFamilyCode));
- $('fdmList').innerHTML=(selectedFamilyCode!==null?'<div class="fdm-filter-banner">عرض عائلة واحدة <button type="button" id="fdmClearFamilyFilter">عرض كل العوائل ✕</button></div>':'')+displayRows.map(r=>{const i=rows.indexOf(r);
+ const displayRows=visibleRows();
+ $('fdmList').innerHTML=(selectedFamilyCode!==null?'<div class="fdm-filter-banner">عرض عائلة واحدة <button type="button" id="fdmClearFamilyFilter">عرض كل العوائل ✕</button></div>':addressFilterTerm?'<div class="fdm-filter-banner">العنوان: '+esc(addressFilterTerm)+' · غير المزارة أولاً <button type="button" id="fdmClearAddressFilter">عرض كل العوائل ✕</button></div>':'')+displayRows.map(r=>{const i=rows.indexOf(r);
   const f=r.family||{},phone=phoneLinks(f.phone),address=f.address||'العنوان غير مسجل',landmark=f.landmark||'أقرب نقطة غير مسجلة';
   const status=r.visited?'تمت الزيارة':r.coords?'لم تتم الزيارة':'الموقع غير محدد';
   return '<article class="fdm-row"><div class="fdm-family-head"><b>'+esc(familyName(f))+'</b><span class="fdm-tag '+(r.visited?'done':r.coords?'pending':'missing')+'">'+status+'</span></div>'+
@@ -42,6 +44,7 @@ function render(){
    '<button class="action primary" data-visit="'+i+'">'+(r.visited?'إلغاء الزيارة':'✓ تمت الزيارة')+'</button></div></div></article>';
  }).join('') || '<div class="fdm-empty-filter">لم يتم العثور على العائلة المحددة.</div>';
  $('fdmClearFamilyFilter')?.addEventListener('click',()=>{selectedFamilyCode=null;render();});
+ $('fdmClearAddressFilter')?.addEventListener('click',()=>{addressFilterTerm='';$('fdmAddressSearch').value='';render();$('fdmStatus').textContent='تم إلغاء فلتر العنوان.';});
  $('fdmList').querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>nav(rows[+b.dataset.nav]));
  $('fdmList').querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>routeToFamily(rows[+b.dataset.route]));
  $('fdmList').querySelectorAll('[data-location]').forEach(b=>b.onclick=()=>showLocation(rows[+b.dataset.location]));
@@ -59,7 +62,7 @@ function selectFamilyFromMarker(row){
 function drawMarkers(){
  if(!map||!markers)return;
  markers.clearLayers();
- rows.filter(r=>r.coords).forEach(r=>{
+ visibleRows().filter(r=>r.coords).forEach(r=>{
   const selected=selectedFamilyCode!==null&&String(r.code)===String(selectedFamilyCode);
   const marker=L.circleMarker([r.coords.lat,r.coords.lon],{radius:selected?13:9,color:selected?'#facc15':'#fff',weight:selected?4:2,fillColor:r.visited?'#16a34a':'#dc2626',fillOpacity:1}).addTo(markers);
   marker.bindPopup('<b>'+esc(familyName(r.family))+'</b><br>'+(r.visited?'تمت الزيارة':'لم تتم الزيارة'));
@@ -119,7 +122,19 @@ let chosenPlace=null, chosenStreet=null, routeOptions=[], selectedRoute=0, route
 function clearRouteLayers(){if(map&&routeExtraLayers.length)routeExtraLayers.forEach(x=>map.removeLayer(x));routeExtraLayers=[];}
 async function searchAddress(){
  const input=$('fdmAddressSearch'),q=input?.value.trim();if(!q)return;
- $('fdmStatus').textContent='جارٍ البحث داخل محافظة البصرة…';$('fdmSearchResults').innerHTML='';
+ $('fdmStatus').textContent='جارٍ البحث في العناوين المسجلة أولاً…';$('fdmSearchResults').innerHTML='';
+ const localMatches=rows.filter(r=>normAddress(r.family?.address).includes(normAddress(q)));
+ if(localMatches.length){
+  selectedFamilyCode=null;addressFilterTerm=normAddress(q);
+  localMatches.sort((a,b)=>Number(a.visited)-Number(b.visited));
+  rows=localMatches.concat(rows.filter(r=>!localMatches.includes(r)));
+  $('fdmStatus').textContent='عُثر على '+localMatches.length+' عائلة بعنوان مطابق. العوائل التي لم تتم زيارتها تظهر أولاً، حتى إن لم يكن لها موقع على الخريطة.';
+  render();
+  const first=$('fdmList')?.querySelector('.fdm-row');first?.scrollIntoView({behavior:'smooth',block:'nearest'});
+  return;
+ }
+ addressFilterTerm='';
+ $('fdmStatus').textContent='لم يطابق البحث عنواناً مسجلاً؛ جارٍ البحث عن نقطة انطلاق جغرافية داخل البصرة…';
  const priority={lat:30.45,lon:48.02},bias=pos||priority;
  const timeoutFetch=async url=>{
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
