@@ -47,3 +47,17 @@ html[data-warith-theme="black"] .fdm-turns{border-color:#ffffff30}
  .fdm-layout #fdmMap{min-height:300px}
  .fdm-shell footer{padding:5px 9px;font-size:9px}
 }
+
+/* Family field-visit cards */
+.fdm-family-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fdm-family-head>b{font-size:14px}
+.fdm-family-meta{display:flex;gap:12px;color:var(--muted,#aebdca);font-size:11px;margin:6px 0}
+.fdm-family-detail{display:flex;gap:8px;justify-content:space-between;align-items:flex-start;padding:4px 0;font-size:11px}
+.fdm-family-detail span{color:#aebdca;white-space:nowrap}
+.fdm-family-detail b{font-weight:500;text-align:left;max-width:72%;overflow-wrap:anywhere}
+.fdm-family-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.fdm-family-actions .action{font-size:10px;padding:7px 9px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.fdm-family-actions .fdm-whatsapp{background:#145b42;color:#fff}
+.fdm-no-location{font-size:10px;color:#e7b75f;align-self:center}
+.fdm-row{padding:12px 8px}
+@media(max-width:700px){.fdm-family-actions{gap:5px}.fdm-family-actions .action{flex:1 1 auto;min-width:70px}.fdm-family-detail{font-size:10px}}
