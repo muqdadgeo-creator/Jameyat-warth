@@ -32,7 +32,7 @@ function clearAreaSearch(){selectedFamilyCode=null;addressFilterTerm='';filtered
 function stats(){let v=rows.filter(x=>x.visited).length,l=rows.filter(x=>x.coords).length;$('fdmStats').textContent=rows.length+' عائلة · '+l+' مواقع · '+v+' تمت زيارتها · '+(rows.length-v)+' متبقية';}
 function render(){
  const displayRows=visibleRows();
- $('fdmList').innerHTML=(filteredRows?'<div class="fdm-filter-banner"><span>نطاق البحث: '+displayRows.length+' عائلة / '+displayRows.filter(r=>!r.visited).length+' غير مستلم</span><label for="fdmRadiusInput">نصف القطر <input id="fdmRadiusInput" type="number" min="1" max="50" step="1" value="'+searchRadiusKm+'"> كم</label></div>':'')+displayRows.map(r=>{const i=rows.indexOf(r);
+ $('fdmList').innerHTML=(filteredRows?'<div class="fdm-filter-banner"><span>نطاق البحث: '+displayRows.length+' عائلة / '+displayRows.filter(r=>!r.visited).length+' غير مستلم / '+displayRows.filter(r=>!r.coords).length+' بدون موقع</span><label for="fdmRadiusInput">نصف القطر <input id="fdmRadiusInput" type="number" min="1" max="50" step="1" value="'+searchRadiusKm+'"> كم</label></div>':'')+displayRows.map(r=>{const i=rows.indexOf(r);
   const f=r.family||{},phone=phoneLinks(f.phone),address=f.address||'العنوان غير مسجل',landmark=f.landmark||'أقرب نقطة غير مسجلة';
   const status=r.visited?'تمت الزيارة':r.coords?'لم تتم الزيارة':'الموقع غير محدد';
   return '<article class="fdm-row"><div class="fdm-family-head"><b>'+esc(familyName(f))+'</b><span class="fdm-tag '+(r.visited?'done':r.coords?'pending':'missing')+'">'+status+'</span></div>'+
