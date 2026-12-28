@@ -1,7 +1,7 @@
 (()=> {
 'use strict';
 const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let rows=[],idx=-1,pos=null,map=null,markers=null,route=null,startPoint=null;
+let rows=[],idx=-1,pos=null,map=null,markers=null,route=null,startPoint=null,selectedFamilyCode=null;
 function coords(raw){const s=String(raw||'');let m=s.match(/[?&](?:query|q)=(-?\d+(?:\.\d+)?)(?:%2C|,)(-?\d+(?:\.\d+)?)/i)||s.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/)||s.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);if(!m)return null;let a=+m[1],b=+m[2];return Math.abs(a)<=90&&Math.abs(b)<=180?{lat:a,lon:b}:null;}
 function familyName(f){return f?.head||f?.n||('العائلة '+f?.c);}
 function loadMap(){if(window.L)return Promise.resolve();if(window.__fdmLoad)return window.__fdmLoad;window.__fdmLoad=new Promise((ok,no)=>{let l=document.createElement('link');l.rel='stylesheet';l.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(l);let s=document.createElement('script');s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';s.onload=ok;s.onerror=no;document.head.appendChild(s);});return window.__fdmLoad;}
@@ -27,7 +27,8 @@ function nav(row){
 }
 function stats(){let v=rows.filter(x=>x.visited).length,l=rows.filter(x=>x.coords).length;$('fdmStats').textContent=rows.length+' عائلة · '+l+' مواقع · '+v+' تمت زيارتها · '+(rows.length-v)+' متبقية';}
 function render(){
- $('fdmList').innerHTML=rows.map((r,i)=>{
+ const displayRows=selectedFamilyCode===null?rows:rows.filter(r=>String(r.code)===String(selectedFamilyCode));
+ $('fdmList').innerHTML=(selectedFamilyCode!==null?'<div class="fdm-filter-banner">عرض عائلة واحدة <button type="button" id="fdmClearFamilyFilter">عرض كل العوائل ✕</button></div>':'')+displayRows.map(r=>{const i=rows.indexOf(r);
   const f=r.family||{},phone=phoneLinks(f.phone),address=f.address||'العنوان غير مسجل',landmark=f.landmark||'أقرب نقطة غير مسجلة';
   const status=r.visited?'تمت الزيارة':r.coords?'لم تتم الزيارة':'الموقع غير محدد';
   return '<article class="fdm-row"><div class="fdm-family-head"><b>'+esc(familyName(f))+'</b><span class="fdm-tag '+(r.visited?'done':r.coords?'pending':'missing')+'">'+status+'</span></div>'+
@@ -39,14 +40,32 @@ function render(){
    (r.coords?'<button class="action" data-location="'+i+'">📍 الموقع</button><button class="action" data-nav="'+i+'">🧭 الملاحة</button>':'<span class="fdm-no-location">الموقع غير مثبت</span>')+
    (f.phone?'<a class="action" href="tel:'+esc(phone)+'">☎ اتصال</a><a class="action fdm-whatsapp" href="https://wa.me/'+esc(phone)+'" target="_blank" rel="noopener">واتساب</a>':'')+
    '<button class="action primary" data-visit="'+i+'">'+(r.visited?'إلغاء الزيارة':'✓ تمت الزيارة')+'</button></div></div></article>';
- }).join('');
+ }).join('') || '<div class="fdm-empty-filter">لم يتم العثور على العائلة المحددة.</div>';
+ $('fdmClearFamilyFilter')?.addEventListener('click',()=>{selectedFamilyCode=null;render();});
  $('fdmList').querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>nav(rows[+b.dataset.nav]));
  $('fdmList').querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>routeToFamily(rows[+b.dataset.route]));
  $('fdmList').querySelectorAll('[data-location]').forEach(b=>b.onclick=()=>showLocation(rows[+b.dataset.location]));
  $('fdmList').querySelectorAll('[data-visit]').forEach(b=>b.onclick=()=>visit(+b.dataset.visit));
  stats();drawMarkers();
 }
-function drawMarkers(){if(!map||!markers)return;markers.clearLayers();rows.filter(r=>r.coords).forEach(r=>L.circleMarker([r.coords.lat,r.coords.lon],{radius:9,color:'#fff',weight:2,fillColor:r.visited?'#16a34a':'#dc2626',fillOpacity:1}).addTo(markers).bindPopup('<b>'+esc(familyName(r.family))+'</b><br>'+(r.visited?'تمت الزيارة':'لم تتم الزيارة')));}
+function selectFamilyFromMarker(row){
+ selectedFamilyCode=String(row.code);
+ render();
+ const target=rows.find(r=>String(r.code)===selectedFamilyCode);
+ $('fdmStatus').textContent='تم اختيار عائلة '+familyName(target.family)+'؛ تفاصيلها معروضة أسفل الخريطة.';
+ const card=$('fdmList')?.querySelector('.fdm-row');
+ card?.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function drawMarkers(){
+ if(!map||!markers)return;
+ markers.clearLayers();
+ rows.filter(r=>r.coords).forEach(r=>{
+  const selected=selectedFamilyCode!==null&&String(r.code)===String(selectedFamilyCode);
+  const marker=L.circleMarker([r.coords.lat,r.coords.lon],{radius:selected?13:9,color:selected?'#facc15':'#fff',weight:selected?4:2,fillColor:r.visited?'#16a34a':'#dc2626',fillOpacity:1}).addTo(markers);
+  marker.bindPopup('<b>'+esc(familyName(r.family))+'</b><br>'+(r.visited?'تمت الزيارة':'لم تتم الزيارة'));
+  marker.on('click',()=>selectFamilyFromMarker(r));
+ });
+}
 async function visit(i){let r=rows[i],p=programs[idx],old=Array.isArray(p.fieldVisits)?p.fieldVisits.slice():[],key=String(r.code),has=old.some(v=>String(v.familyCode)===key);p.fieldVisits=has?old.filter(v=>String(v.familyCode)!==key):old.concat([{familyCode:+r.code,visitedAt:new Date().toISOString()}]);r.visited=!has;render();$('fdmStatus').textContent='جارٍ حفظ حالة الزيارة…';try{if(typeof persistProgramRecipientsToCloud!=='function'||!await persistProgramRecipientsToCloud(idx))throw Error('save');$('fdmStatus').textContent='تم حفظ حالة الزيارة سحابياً ✓';}catch(e){p.fieldVisits=old;r.visited=has;render();$('fdmStatus').textContent='تعذر الحفظ السحابي؛ لم نعتمد التغيير.';alert('تعذر حفظ الزيارة. تحقق من الاتصال وحاول مجدداً.');}}
 function dist(a,b){let R=6371000,rad=x=>x*Math.PI/180,d1=rad(b.lat-a.lat),d2=rad(b.lon-a.lon),z=Math.sin(d1/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(d2/2)**2;return 2*R*Math.asin(Math.sqrt(z));}
 function fmt(n){return n<1000?Math.round(n)+' م':(n/1000).toFixed(1)+' كم';}
