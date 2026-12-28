@@ -61,3 +61,9 @@ html[data-warith-theme="black"] .fdm-turns{border-color:#ffffff30}
 .fdm-no-location{font-size:10px;color:#e7b75f;align-self:center}
 .fdm-row{padding:12px 8px}
 @media(max-width:700px){.fdm-family-actions{gap:5px}.fdm-family-actions .action{flex:1 1 auto;min-width:70px}.fdm-family-detail{font-size:10px}}
+
+/* Keep the close control in its own reserved slot, never over the refresh icon */
+@media(max-width:700px){
+ .fdm-shell .fdm-search-line{margin-left:44px}
+ .fdm-shell .fdm-close-icon{left:8px;top:8px;width:36px;height:36px}
+}
