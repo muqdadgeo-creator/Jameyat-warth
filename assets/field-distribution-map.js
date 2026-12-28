@@ -6,12 +6,44 @@ function coords(raw){const s=String(raw||'');let m=s.match(/[?&](?:query|q)=(-?\
 function familyName(f){return f?.head||f?.n||('العائلة '+f?.c);}
 function loadMap(){if(window.L)return Promise.resolve();if(window.__fdmLoad)return window.__fdmLoad;window.__fdmLoad=new Promise((ok,no)=>{let l=document.createElement('link');l.rel='stylesheet';l.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(l);let s=document.createElement('script');s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';s.onload=ok;s.onerror=no;document.head.appendChild(s);});return window.__fdmLoad;}
 function close(){if(map){map.remove();map=null;}$('fdmOverlay')?.remove();}
-function nav(row){let c=row.coords,q=encodeURIComponent(c.lat+','+c.lon),label=encodeURIComponent(familyName(row.family)),geo='geo:'+c.lat+','+c.lon+'?q='+c.lat+','+c.lon+'('+label+')';let links=[['Google Maps','https://www.google.com/maps/dir/?api=1&destination='+q],['Waze','https://waze.com/ul?ll='+q+'&navigate=yes'],['Apple Maps','https://maps.apple.com/?daddr='+q],['HERE WeGo','https://wego.here.com/directions/mix/'+c.lat+','+c.lon],['تطبيق خرائط آخر',geo]];let b=document.createElement('div');b.className='fdm-nav-backdrop';b.innerHTML='<div class="fdm-nav-card"><b>الملاحة إلى '+esc(familyName(row.family))+'</b><small>اختر تطبيق الخرائط</small>'+links.map(x=>'<a href="'+esc(x[1])+'" target="_blank" rel="noopener noreferrer">'+esc(x[0])+' ↗</a>').join('')+'<button class="action" id="fdmNavClose">إلغاء</button></div>';document.body.appendChild(b);b.onclick=e=>{if(e.target===b)b.remove();};$('fdmNavClose').onclick=()=>b.remove();}
+function phoneDigits(v){return String(v||'').replace(/[^\\d+]/g,'');}
+function phoneLinks(v){
+ let n=phoneDigits(v).replace(/^\\+/,'');
+ if(n.startsWith('00'))n=n.slice(2);
+ if(n.startsWith('0'))n='964'+n.slice(1);
+ else if(n.startsWith('7'))n='964'+n;
+ return n;
+}
+function showLocation(row){
+ if(!row.coords||!map)return;
+ map.setView([row.coords.lat,row.coords.lon],17);
+ markers.eachLayer(layer=>{const ll=layer.getLatLng?.();if(ll&&Math.abs(ll.lat-row.coords.lat)<0.000001&&Math.abs(ll.lng-row.coords.lon)<0.000001)layer.openPopup();});
+}
+function nav(row){
+ if(!row.coords)return;
+ let c=row.coords,q=encodeURIComponent(c.lat+','+c.lon),label=encodeURIComponent(familyName(row.family));
+ const url='https://www.google.com/maps/dir/?api=1&destination='+q+'&destination_place_id=';
+ window.open(url,'_blank','noopener');
+}
 function stats(){let v=rows.filter(x=>x.visited).length,l=rows.filter(x=>x.coords).length;$('fdmStats').textContent=rows.length+' عائلة · '+l+' مواقع · '+v+' تمت زيارتها · '+(rows.length-v)+' متبقية';}
 function render(){
- $('fdmList').innerHTML=rows.map((r,i)=>'<article class="fdm-row"><div><b>'+esc(familyName(r.family))+'</b><small>رمز '+esc(r.code)+' · '+esc(r.family.m||0)+' أفراد</small><small>'+esc(r.distanceText||'')+'</small><span class="fdm-tag '+(r.visited?'done':r.coords?'pending':'missing')+'">'+(r.visited?'تمت الزيارة':r.coords?'لم تتم الزيارة':'موقع غير محدد')+'</span><div class="fdm-buttons">'+(r.coords?'<button class="action" data-nav="'+i+'">🧭 الملاحة</button><button class="action primary" data-visit="'+i+'">'+(r.visited?'إلغاء الزيارة':'✓ تمت الزيارة')+'</button>':'<small>ثبّت الموقع من سجل العائلة</small>')+'</div></div></article>').join('');
+ $('fdmList').innerHTML=rows.map((r,i)=>{
+  const f=r.family||{},phone=phoneLinks(f.phone),address=f.address||'العنوان غير مسجل',landmark=f.landmark||'أقرب نقطة غير مسجلة';
+  const status=r.visited?'تمت الزيارة':r.coords?'لم تتم الزيارة':'الموقع غير محدد';
+  return '<article class="fdm-row"><div class="fdm-family-head"><b>'+esc(familyName(f))+'</b><span class="fdm-tag '+(r.visited?'done':r.coords?'pending':'missing')+'">'+status+'</span></div>'+
+   '<div class="fdm-family-meta"><span>رمز '+esc(r.code)+'</span><span>'+esc(f.m||0)+' أفراد</span></div>'+
+   '<div class="fdm-family-detail"><span>📍 العنوان</span><b>'+esc(address)+'</b></div>'+
+   '<div class="fdm-family-detail"><span>🧭 أقرب نقطة</span><b>'+esc(landmark)+'</b></div>'+
+   (f.phone?'<div class="fdm-family-detail"><span>☎ الهاتف</span><b dir="ltr">'+esc(f.phone)+'</b></div>':'')+
+   '<div class="fdm-family-actions">'+
+   (r.coords?'<button class="action" data-location="'+i+'">📍 الموقع</button><button class="action" data-nav="'+i+'">🧭 الملاحة</button>':'<span class="fdm-no-location">الموقع غير مثبت</span>')+
+   (f.phone?'<a class="action" href="tel:'+esc(phone)+'">☎ اتصال</a><a class="action fdm-whatsapp" href="https://wa.me/'+esc(phone)+'" target="_blank" rel="noopener">واتساب</a>':'')+
+   '<button class="action primary" data-visit="'+i+'">'+(r.visited?'إلغاء الزيارة':'✓ تمت الزيارة')+'</button></div></div></article>';
+ }).join('');
  $('fdmList').querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>nav(rows[+b.dataset.nav]));
- $('fdmList').querySelectorAll('[data-visit]').forEach(b=>b.onclick=()=>visit(+b.dataset.visit));stats();drawMarkers();
+ $('fdmList').querySelectorAll('[data-location]').forEach(b=>b.onclick=()=>showLocation(rows[+b.dataset.location]));
+ $('fdmList').querySelectorAll('[data-visit]').forEach(b=>b.onclick=()=>visit(+b.dataset.visit));
+ stats();drawMarkers();
 }
 function drawMarkers(){if(!map||!markers)return;markers.clearLayers();rows.filter(r=>r.coords).forEach(r=>L.circleMarker([r.coords.lat,r.coords.lon],{radius:9,color:'#fff',weight:2,fillColor:r.visited?'#16a34a':'#dc2626',fillOpacity:1}).addTo(markers).bindPopup('<b>'+esc(familyName(r.family))+'</b><br>'+(r.visited?'تمت الزيارة':'لم تتم الزيارة')));}
 async function visit(i){let r=rows[i],p=programs[idx],old=Array.isArray(p.fieldVisits)?p.fieldVisits.slice():[],key=String(r.code),has=old.some(v=>String(v.familyCode)===key);p.fieldVisits=has?old.filter(v=>String(v.familyCode)!==key):old.concat([{familyCode:+r.code,visitedAt:new Date().toISOString()}]);r.visited=!has;render();$('fdmStatus').textContent='جارٍ حفظ حالة الزيارة…';try{if(typeof persistProgramRecipientsToCloud!=='function'||!await persistProgramRecipientsToCloud(idx))throw Error('save');$('fdmStatus').textContent='تم حفظ حالة الزيارة سحابياً ✓';}catch(e){p.fieldVisits=old;r.visited=has;render();$('fdmStatus').textContent='تعذر الحفظ السحابي؛ لم نعتمد التغيير.';alert('تعذر حفظ الزيارة. تحقق من الاتصال وحاول مجدداً.');}}
@@ -41,45 +73,46 @@ let chosenPlace=null, chosenStreet=null, routeOptions=[], selectedRoute=0, route
 function clearRouteLayers(){if(map&&routeExtraLayers.length)routeExtraLayers.forEach(x=>map.removeLayer(x));routeExtraLayers=[];}
 async function searchAddress(){
  const input=$('fdmAddressSearch'),q=input?.value.trim();if(!q)return;
- $('fdmStatus').textContent='جارٍ البحث عن العنوان…';$('fdmSearchResults').innerHTML='';
- const bias=pos||{lat:30.5085,lon:47.7804};
+ $('fdmStatus').textContent='جارٍ البحث داخل محافظة البصرة…';$('fdmSearchResults').innerHTML='';
+ const priority={lat:30.45,lon:48.02},bias=pos||priority;
  const timeoutFetch=async url=>{
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
   try{const res=await fetch(url,{signal:controller.signal,headers:{'Accept':'application/json'}});if(!res.ok)throw Error('HTTP '+res.status);return await res.json();}
   finally{clearTimeout(timer);}
  };
+ const inBasra=x=>x.lat>=29.35&&x.lat<=31.25&&x.lon>=47.15&&x.lon<=48.65;
+ const score=x=>Math.hypot((x.lat-priority.lat)*111,(x.lon-priority.lon)*96);
  let data=[],errors=[];
- // المصدر الأول: Photon، مع توجيه النتائج نحو البصرة.
  try{
-  const url='https://photon.komoot.io/api/?limit=8&lang=ar&lat='+bias.lat+'&lon='+bias.lon+'&q='+encodeURIComponent(q);
+  const url='https://photon.komoot.io/api/?limit=20&lang=ar&lat='+bias.lat+'&lon='+bias.lon+'&q='+encodeURIComponent(q+', البصرة، العراق');
   const raw=await timeoutFetch(url);
   data=(raw.features||[]).map(feature=>{
    const p=feature.properties||{},xy=feature.geometry?.coordinates||[];
    const parts=[p.name,p.street,p.district,p.city,p.county,p.state,p.country].filter((v,i,a)=>v&&a.indexOf(v)===i);
    return {lat:+xy[1],lon:+xy[0],name:p.name||p.street||p.city||'موقع',display_name:parts.join('، '),osm_type:p.osm_type==='W'?'way':p.osm_type==='R'?'relation':p.osm_type,osm_id:p.osm_id,class:p.osm_key,type:p.osm_value};
-  }).filter(x=>Number.isFinite(x.lat)&&Number.isFinite(x.lon));
+  }).filter(x=>Number.isFinite(x.lat)&&Number.isFinite(x.lon)&&inBasra(x));
  }catch(e){errors.push('Photon: '+(e.name==='AbortError'?'انتهت مهلة الاتصال':e.message||'فشل الاتصال'));}
- // المصدر الاحتياطي: Nominatim من OpenStreetMap.
  if(!data.length){
   try{
-   const params=new URLSearchParams({q:q+', البصرة، العراق',format:'jsonv2',addressdetails:'1',limit:'8','accept-language':'ar',countrycodes:'iq',viewbox:'47.25,31.15,48.35,29.65'});
+   const params=new URLSearchParams({q:q+', محافظة البصرة، العراق',format:'jsonv2',addressdetails:'1',limit:'20','accept-language':'ar',countrycodes:'iq',viewbox:'47.15,31.25,48.65,29.35',bounded:'1'});
    const raw=await timeoutFetch('https://nominatim.openstreetmap.org/search?'+params.toString());
    data=(raw||[]).map(x=>{
-    const a=x.address||{},parts=[x.name,a.road,a.neighbourhood,a.suburb,a.city||a.town||a.village,a.state,a.country].filter((v,i,z)=>v&&z.indexOf(v)===i);
+    const a=x.address||{},parts=[x.name,a.road,a.neighbourhood,a.suburb,a.city||a.town||a.village,a.county,a.state,a.country].filter((v,i,z)=>v&&z.indexOf(v)===i);
     return {lat:+x.lat,lon:+x.lon,name:x.name||a.road||a.neighbourhood||a.suburb||'موقع',display_name:parts.join('، ')||x.display_name,osm_type:x.osm_type,osm_id:x.osm_id,class:x.class,type:x.type,boundingbox:x.boundingbox};
-   }).filter(x=>Number.isFinite(x.lat)&&Number.isFinite(x.lon));
+   }).filter(x=>Number.isFinite(x.lat)&&Number.isFinite(x.lon)&&inBasra(x));
   }catch(e){errors.push('Nominatim: '+(e.name==='AbortError'?'انتهت مهلة الاتصال':e.message||'فشل الاتصال'));}
  }
+ data.sort((a,b)=>score(a)-score(b));
  if(!data.length){
-  $('fdmStatus').textContent=errors.length===2?'تعذر الاتصال بخدمتي البحث الجغرافي. اتصال الجمعية بالسحابة سليم، لكن خدمتي الخرائط لا تستجيبان حالياً. حاول بعد قليل.':'لم نعثر على نتائج لهذا العنوان في البصرة. جرّب اسماً أوضح أو أضف اسم المنطقة.';
+  $('fdmStatus').textContent=errors.length===2?'تعذر الاتصال بخدمتي البحث الجغرافي. حاول مجدداً بعد قليل.':'لم نعثر على نتائج داخل محافظة البصرة. جرّب إضافة اسم القضاء أو الناحية.';
   return;
  }
- $('fdmSearchResults').innerHTML=data.map((x,i)=>{
+ $('fdmSearchResults').innerHTML=data.slice(0,12).map((x,i)=>{
   const title=x.name||x.display_name.split('،')[0],sub=x.display_name;
   return '<button type="button" class="fdm-search-result" data-result="'+i+'"><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></button>';
  }).join('');
  $('fdmSearchResults').querySelectorAll('[data-result]').forEach(b=>b.onclick=()=>selectAddress(data[+b.dataset.result]));
- $('fdmStatus').textContent='اختر العنوان الصحيح من النتائج.';
+ $('fdmStatus').textContent='نتائج ضمن محافظة البصرة، مع تقديم الأقرب إلى أبي الخصيب. اختر الموقع الصحيح.';
 }
 async function selectAddress(item){
  chosenPlace={lat:+item.lat,lon:+item.lon,name:item.name||item.display_name.split(',')[0],display:item.display_name,osmType:item.osm_type,osmId:item.osm_id,className:item.class,type:item.type,bbox:item.boundingbox};
@@ -136,12 +169,10 @@ async function buildSmartRoute(){
   const url='https://router.project-osrm.org/route/v1/driving/'+pos.lon+','+pos.lat+';'+target.lon+','+target.lat+'?alternatives=3&overview=full&geometries=geojson&steps=true';
   const res=await fetch(url);if(!res.ok)throw Error('routing');
   const data=await res.json();if(data.code!=='Ok'||!data.routes?.length)throw Error('no routes');
-  showRouteChoices(data.routes);
+  routeOptions=data.routes||[];
   chooseRoute(0);
-  const distText=fmt(data.routes[0].distance),dur=Math.round(data.routes[0].duration/60);
-  const steps=(data.routes[0].legs||[]).flatMap(l=>l.steps||[]).filter(s=>s.maneuver&&s.maneuver.type!=='depart'&&s.maneuver.type!=='arrive').slice(0,12);
-  if(steps.length){const names=steps.map((s,i)=>(i+1)+'. '+(s.name||'استمر بالطريق')+' — '+(s.maneuver.modifier||s.maneuver.type||'متابعة')).join('<br>');$('fdmRouteChoices').insertAdjacentHTML('beforeend','<div class="fdm-turns"><b>إرشادات الطريق الأساسي</b><small>'+names+'</small></div>');}
-  $('fdmStatus').textContent='المسار الأساسي إلى بداية الشارع: '+distText+' · '+dur+' دقيقة. الخط البرتقالي يوضح امتداد الشارع المختار، والطرق البديلة تظهر عند توفرها.';
+  $('fdmRouteChoices').innerHTML='';
+  $('fdmStatus').textContent='تم رسم مسار الوصول إلى المنطقة المختارة على الخريطة.';
   if(chosenStreet?.length){
    const wayCoords=chosenStreet.map(p=>[p.lat,p.lon]);
    const fit=L.featureGroup([L.polyline(wayCoords),...routeExtraLayers]);map.fitBounds(fit.getBounds().pad(.12));
