@@ -43,13 +43,19 @@ async function searchAddress(){
  const q=$('fdmAddressSearch')?.value.trim();if(!q)return;
  $('fdmStatus').textContent='جارٍ البحث عن العنوان…';$('fdmSearchResults').innerHTML='';
  try{
-  const url='https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&namedetails=1&extratags=1&limit=7&countrycodes=iq&q='+encodeURIComponent(q);
-  const res=await fetch(url,{headers:{'Accept-Language':'ar'}});
+  const bias=pos||{lat:30.5085,lon:47.7804};
+  const url='https://photon.komoot.io/api/?limit=8&lang=ar&lat='+bias.lat+'&lon='+bias.lon+'&q='+encodeURIComponent(q);
+  const res=await fetch(url);
   if(!res.ok)throw Error('search');
-  const data=await res.json();
+  const raw=await res.json();
+  const data=(raw.features||[]).map(feature=>{
+   const p=feature.properties||{},xy=feature.geometry?.coordinates||[];
+   const parts=[p.name,p.street,p.district,p.city,p.county,p.state,p.country].filter((v,i,a)=>v&&a.indexOf(v)===i);
+   return {lat:xy[1],lon:xy[0],name:p.name||p.street||p.city||'موقع',display_name:parts.join('، '),osm_type:p.osm_type==='W'?'way':p.osm_type==='R'?'relation':p.osm_type,osm_id:p.osm_id,class:p.osm_key,type:p.osm_value};
+  }).filter(x=>Number.isFinite(x.lat)&&Number.isFinite(x.lon));
   if(!data.length){$('fdmStatus').textContent='لم نعثر على نتائج. جرّب اسم شارع أو منطقة أقرب.';return;}
   $('fdmSearchResults').innerHTML=data.map((x,i)=>{
-   const title=x.name||x.display_name.split(',')[0],sub=x.display_name;
+   const title=x.name||x.display_name.split('،')[0],sub=x.display_name;
    return '<button type="button" class="fdm-search-result" data-result="'+i+'"><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></button>';
   }).join('');
   $('fdmSearchResults').querySelectorAll('[data-result]').forEach(b=>b.onclick=()=>selectAddress(data[+b.dataset.result]));
