@@ -32,7 +32,7 @@ function clearAreaSearch(){selectedFamilyCode=null;addressFilterTerm='';filtered
 function stats(){let v=rows.filter(x=>x.visited).length,l=rows.filter(x=>x.coords).length;$('fdmStats').textContent=rows.length+' عائلة · '+l+' مواقع · '+v+' تمت زيارتها · '+(rows.length-v)+' متبقية';}
 function render(){
  const displayRows=visibleRows();
- $('fdmList').innerHTML=(selectedFamilyCode!==null?'<div class="fdm-filter-banner">عرض عائلة واحدة <button type="button" id="fdmClearFamilyFilter">عرض كل العوائل ✕</button></div>':filteredRows?'<div class="fdm-filter-banner">نطاق البحث: 5 كم · '+displayRows.length+' عائلة <button type="button" id="fdmClearAddressFilter">عرض كل العوائل ✕</button></div>':'')+displayRows.map(r=>{const i=rows.indexOf(r);
+ $('fdmList').innerHTML=(filteredRows?'<div class="fdm-filter-banner">نطاق البحث: 5 كم · '+displayRows.length+' عائلة <button type="button" id="fdmClearAddressFilter">عرض كل العوائل ✕</button></div>':'')+displayRows.map(r=>{const i=rows.indexOf(r);
   const f=r.family||{},phone=phoneLinks(f.phone),address=f.address||'العنوان غير مسجل',landmark=f.landmark||'أقرب نقطة غير مسجلة';
   const status=r.visited?'تمت الزيارة':r.coords?'لم تتم الزيارة':'الموقع غير محدد';
   return '<article class="fdm-row"><div class="fdm-family-head"><b>'+esc(familyName(f))+'</b><span class="fdm-tag '+(r.visited?'done':r.coords?'pending':'missing')+'">'+status+'</span></div>'+
@@ -45,7 +45,6 @@ function render(){
    (f.phone?'<a class="action" href="tel:'+esc(phone)+'">☎ اتصال</a><a class="action fdm-whatsapp" href="https://wa.me/'+esc(phone)+'" target="_blank" rel="noopener">واتساب</a>':'')+
    '<button class="action primary" data-visit="'+i+'">'+(r.visited?'إلغاء الزيارة':'✓ تمت الزيارة')+'</button></div></div></article>';
  }).join('') || '<div class="fdm-empty-filter">لم يتم العثور على العائلة المحددة.</div>';
- $('fdmClearFamilyFilter')?.addEventListener('click',()=>{selectedFamilyCode=null;render();});
  $('fdmClearAddressFilter')?.addEventListener('click',clearAreaSearch);
  $('fdmList').querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>nav(rows[+b.dataset.nav]));
  $('fdmList').querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>routeToFamily(rows[+b.dataset.route]));
@@ -54,10 +53,15 @@ function render(){
  stats();drawMarkers();
 }
 function selectFamilyFromMarker(row){
- selectedFamilyCode=String(row.code);
+ const code=String(row.code);
+ selectedFamilyCode=selectedFamilyCode===code?null:code;
  render();
- const target=rows.find(r=>String(r.code)===selectedFamilyCode);
- $('fdmStatus').textContent='تم اختيار عائلة '+familyName(target.family)+'؛ تفاصيلها معروضة أسفل الخريطة.';
+ if(selectedFamilyCode===null){
+  $('fdmStatus').textContent='تم إلغاء اختيار العائلة؛ عادت قائمة العوائل كاملة.';
+  return;
+ }
+ const target=rows.find(r=>String(r.code)===code);
+ $('fdmStatus').textContent='تم اختيار عائلة '+familyName(target.family)+'؛ تفاصيلها معروضة أسفل الخريطة. انقر على علامتها مرة ثانية لإلغاء الاختيار.';
  const card=$('fdmList')?.querySelector('.fdm-row');
  card?.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
