@@ -69,6 +69,11 @@ html[data-warith-theme="black"] .fdm-turns{border-color:#ffffff30}
 }
 
 /* Single-family selection from map marker */
+
+.fdm-filter-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;margin:0 0 8px;border:1px solid #d4a63a;border-radius:12px;background:rgba(212,166,58,.09);font-size:12px;font-weight:800}
+.fdm-filter-banner label{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px}
+.fdm-filter-banner input{width:58px;padding:6px;border:1px solid #8b9eac;border-radius:7px;background:#10202d;color:inherit;text-align:center;font:inherit}
+html[data-warith-theme="black"] .fdm-filter-banner{color:#f3f7fb}
 .fdm-filter-banner{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;margin:0 0 8px;border:1px solid #d4aa48;border-radius:12px;background:rgba(212,170,72,.12);font-size:12px}
 .fdm-filter-banner button{border:1px solid #ffffff40;border-radius:9px;background:#203140;color:#fff;padding:7px 10px;font:inherit;white-space:nowrap}
 .fdm-empty-filter{padding:18px;text-align:center;color:#aebdca}
