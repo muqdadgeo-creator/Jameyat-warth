@@ -1495,7 +1495,11 @@ html[data-warith-theme="black"] #exportModalBackdrop .export-modal .sub{
 <div class="stat" style="text-align:center"><b id="familyStatsTotal">0</b><span>إجمالي العوائل المسجلة</span></div>
 <div class="stat" style="text-align:center"><b id="familyStatsLocated">0</b><span>المواقع المتوفرة</span></div>
 </div></div><div id="familyStatisticsContent"></div>
-<div class="actions" style="margin-top:10px"><button class="action" type="button" onclick="renderFamilyStatistics()">↻ تحديث الإحصائيات</button></div>
+<div class="actions" style="margin-top:10px;flex-wrap:wrap">
+<button class="action" type="button" onclick="renderFamilyStatistics()">↻ تحديث الإحصائيات</button>
+<button class="action" type="button" onclick="printFamilyStatistics()">🖨️ طباعة السجل</button>
+<button class="action primary" type="button" onclick="exportFamilyStatisticsExcel()">📊 تصدير Excel</button>
+</div>
 </section>
 <section class="screen" id="family-followup">
 <div class="top"><button class="back" onclick="showScreen('families')">← رجوع</button><div class="screen-title">متابعة العوائل</div></div>
@@ -4176,6 +4180,40 @@ function toggleFamilyStatsFilters(force){
 function resetFamilyStatsFilters(){
   familyStatsFilterIds.forEach(id=>{const el=document.getElementById(id);if(el)[...el.options].forEach(o=>o.selected=o.value==='الكل');});
   refreshFamilyStatsPopupFilters();renderFamilyStatistics();
+}
+function familyStatisticsExportRows(){
+  const rows=[['القسم','التصنيف','العدد','النسبة المئوية']];
+  const total=Number(document.getElementById('familyStatsTotal')?.textContent?.replace(/[^0-9]/g,''))||0;
+  const located=document.getElementById('familyStatsLocated')?.textContent||'';
+  rows.push(['الإحصائية العامة','إجمالي العوائل المسجلة',total,'100%']);
+  rows.push(['الإحصائية العامة','المواقع المتوفرة',located,'']);
+  document.querySelectorAll('#familyStatisticsContent > .card').forEach(card=>{
+    const title=card.querySelector('div')?.textContent?.trim()||'إحصائية';
+    card.querySelectorAll(':scope > div[style*="grid-template-columns"]').forEach(line=>{
+      const cells=[...line.children].map(x=>x.textContent.trim());
+      if(cells.length>=3)rows.push([title,cells[0],cells[1],cells[2]]);
+    });
+  });
+  return rows;
+}
+function exportFamilyStatisticsExcel(){
+  const rows=familyStatisticsExportRows();
+  const csv='\uFEFF'+rows.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='السجل_الإحصائي_للعوائل_'+new Date().toISOString().slice(0,10)+'.csv';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+function printFamilyStatistics(){
+  const content=document.getElementById('familyStatisticsContent');if(!content)return;
+  const total=document.getElementById('familyStatsTotal')?.textContent||'0';
+  const located=document.getElementById('familyStatsLocated')?.textContent||'0';
+  const stamp=document.getElementById('familyStatsUpdated')?.textContent||'';
+  const cards=content.innerHTML;
+  const w=window.open('','_blank');if(!w){alert('يرجى السماح بفتح النوافذ المنبثقة للطباعة.');return;}
+  w.document.open();
+  w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>السجل الإحصائي للعوائل</title><style>body{font-family:Tahoma,Arial,sans-serif;color:#172b3a;margin:22px;direction:rtl}h1{text-align:center;font-size:22px;margin:0 0 8px}.meta{text-align:center;color:#526273;font-size:12px;margin-bottom:18px}.summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}.summary div,.card{border:1px solid #cbd5df;border-radius:10px;padding:12px;break-inside:avoid}.summary b{display:block;font-size:22px;margin-bottom:5px}.card{margin:0 0 10px}.card>div:first-child{font-weight:bold;font-size:15px;margin-bottom:8px}.card>div[style*="grid-template-columns"]{display:grid!important;grid-template-columns:minmax(0,1fr) auto auto!important;gap:8px;padding:7px 0;border-top:1px solid #e1e6eb;font-size:12px}.badge{border:1px solid #d5dde5;border-radius:20px;padding:3px 7px;text-align:center}@page{size:auto;margin:12mm}@media print{body{margin:0}}</style></head><body><h1>جمعية السيدة فاطمة عليها السلام الخيرية</h1><h1>السجل الإحصائي للعوائل</h1><div class="meta">إجمالي العوائل ضمن النتائج: '+total+'　 |　 المواقع المتوفرة: '+located+'<br>'+stamp+'</div><div class="summary"><div><b>'+total+'</b>إجمالي العوائل</div><div><b>'+located+'</b>المواقع المتوفرة</div></div>'+cards+'<script>window.onload=()=>{window.focus();window.print()}<\/script></body></html>');
+  w.document.close();
 }
 function renderFamilyStatistics(){
   if(document.getElementById('familyStatsFilters')?.style.display!=='none')populateFamilyStatsFilters();
