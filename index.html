@@ -4819,11 +4819,24 @@ function whatsappInKindDonor(i){
   const c=getInKindDonorContact(i), wa=normalizeInKindPhone(c?.phone||'');
   if(wa) window.open('https://wa.me/'+wa,'_blank'); else alert('رقم هاتف المتبرع غير مسجل.');
 }
+function storedMapOpenUrl(value){
+  const raw=String(value??'').trim();
+  if(!raw)return '';
+  const normalized=typeof normalizeMapCoordinateText==='function'?normalizeMapCoordinateText(raw):raw;
+  const pair=normalized.match(/^(-?\\d+(?:\\.\\d+)?)\\s*,\\s*(-?\\d+(?:\\.\\d+)?)$/);
+  if(pair){
+    const lat=Number(pair[1]),lon=Number(pair[2]);
+    if(Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180)
+      return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(lat+','+lon);
+  }
+  if(/^https?:\\/\\//i.test(raw))return raw;
+  return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(raw);
+}
 function openDonorLocationById(donorId,fallbackAddress=''){
   const donor=donors.find(x=>String(x.id)===String(donorId));
   const map=String(donor?.map||donor?.googleMaps||donor?.maps||'').trim();
   const address=String(donor?.address||fallbackAddress||'').trim();
-  if(map){window.location.href=map;return;}
+  if(map){window.location.href=storedMapOpenUrl(map);return;}
   if(address){window.location.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(address);return;}
   alert('موقع المتبرع غير مسجل.');
 }
@@ -4928,7 +4941,7 @@ function renderInKindDonations(){
     const address=String(donor?.address||'').trim();
     const map=String(donor?.map||donor?.googleMaps||donor?.maps||'').trim();
     const wa=normalizeInKindPhone(phone);
-    const mapUrl=map||(address?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(address):'');
+    const mapUrl=map?storedMapOpenUrl(map):(address?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(address):'');
     const item=d.item||'تبرع عيني';
     const qty=Number(d.qty||0).toLocaleString('en-US');
     const status=d.type==='جهاز'?(d.status||'غير محدد'):'مواد';
