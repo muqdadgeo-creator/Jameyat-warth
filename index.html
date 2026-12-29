@@ -8892,4 +8892,23 @@ html[data-warith-theme="black"] #reports :where(.donation-tab:not(.active),.acti
 }
 </style>
 
+
+<style id="warith-black-report-title-fix-v5">
+/* عنوان التقرير: منع تباين النص الباهت على الخلفية الفاتحة */
+html[data-warith-theme="black"] #reports .report-paper .report-paper-title{
+  background:rgba(117,27,59,.92)!important;
+  color:#fff!important;-webkit-text-fill-color:#fff!important;
+  border:1px solid #c9a96b!important;
+  box-shadow:0 3px 12px rgba(0,0,0,.22)!important;
+}
+html[data-warith-theme="black"] #reports .report-paper .report-paper-title :where(span,b,strong){
+  color:#fff!important;-webkit-text-fill-color:#fff!important;
+}
+@media print{
+ html[data-warith-theme="black"] #reports .report-paper .report-paper-title{
+  background:#fffaf0!important;color:#17372e!important;
+  -webkit-text-fill-color:#17372e!important;border:1px solid #d5c39b!important;
+ }
+}
+</style>
 </html>
