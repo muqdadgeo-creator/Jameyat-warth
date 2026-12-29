@@ -1606,7 +1606,7 @@ function selectWarithTheme(theme){applyWarithTheme(theme,true)}function openThem
 </div>
 <div style="margin-top:7px"><label class="fl">الموقع</label>
 <div style="display:flex;gap:7px">
-<input class="forminput" id="f-map" placeholder="الصق رابط الموقع من واتساب أو استخدم تحديد الموقع" style="flex:1;min-width:150px" type="url"/>
+<input class="forminput" id="f-map" dir="ltr" inputmode="decimal" placeholder="الإحداثيات: 30.4489020, 47.9926794 أو رابط Google Maps" style="flex:1;min-width:150px" type="text"/>
 <button class="action" onclick="applyPastedMapLink('f-map','location-status')" style="flex:0 0 auto;padding:0 10px" type="button">اعتماد الرابط</button>
 <button class="action primary" onclick="pickLocation()" style="flex:0 0 auto;padding:0 12px" type="button">📍 إضافة موقع</button>
 </div>
@@ -2002,7 +2002,7 @@ function selectWarithTheme(theme){applyWarithTheme(theme,true)}function openThem
 <div><label class="fl">أقرب نقطة</label><input class="forminput" id="e-landmark"/></div>
 <div><label class="fl">رمز العنوان</label><input class="forminput" id="e-address-code" min="0" placeholder="تلقائي من عنوان السكن" type="number"/><div class="sub" id="e-address-code-note" style="margin-top:4px">سيُحدد تلقائياً من عنوان السكن.</div></div>
 </div>
-<div style="margin-top:7px"><label class="fl">الموقع</label><div style="display:flex;gap:7px"><input class="forminput" id="e-map"="" style="flex:1" type="url" placeholder="الصق رابط Google Maps هنا" /><button class="action primary" onclick="pickEditLocation()" style="flex:0 0 auto;padding:0 12px" type="button">📍 تحديث</button></div><div class="sub" id="edit-location-status" style="margin-top:5px"></div></div>
+<div style="margin-top:7px"><label class="fl">الموقع</label><div style="display:flex;gap:7px"><input class="forminput" id="e-map" dir="ltr" inputmode="decimal" style="flex:1" type="text" placeholder="الإحداثيات: 30.4489020, 47.9926794 أو رابط Google Maps" /><button class="action primary" onclick="pickEditLocation()" style="flex:0 0 auto;padding:0 12px" type="button">📍 تحديث</button></div><div class="sub" id="edit-location-status" style="margin-top:5px"></div></div>
 </div>
 <div class="card">
 <div style="font-size:12px;font-weight:900;margin-bottom:7px">📋 الحالة</div>
@@ -3847,7 +3847,7 @@ function doExportPrint(){
 #files-center .search{position:relative;z-index:3}
 @media(min-width:700px){#files-center .files-stats{grid-template-columns:repeat(6,minmax(0,1fr))}}
 </style>
-<script src="assets/field-distribution-map.js?v=3"><\/script>
+<script src="assets/field-distribution-map.js?v=19"><\/script>
 </body>
 
 
@@ -4522,24 +4522,39 @@ status.textContent=msg;
 alert(msg);
 },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
 }
+function normalizeMapCoordinateText(value){
+  return String(value??'').trim()
+    .replace(/[٠-٩]/g,ch=>String(ch.charCodeAt(0)-1632))
+    .replace(/[۰-۹]/g,ch=>String(ch.charCodeAt(0)-1776))
+    .replace(/٫/g,'.').replace(/[،٬]/g,',');
+}
+function normalizeMapFieldValue(value){
+  const raw=String(value??'').trim();
+  if(!raw)return '';
+  const normalized=normalizeMapCoordinateText(raw);
+  const match=normalized.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+  if(!match)return raw;
+  const lat=Number(match[1]),lon=Number(match[2]);
+  if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return raw;
+  return lat.toFixed(7)+', '+lon.toFixed(7);
+}
 function pickLocation(){
 const status=document.getElementById('location-status');
 if(!navigator.geolocation){alert('المتصفح لا يدعم تحديد الموقع.');return}
-status.textContent='جارٍ تحديد موقع الهاتف…';
+status.textContent='جارٍ تحديد موقع العائلة عبر GPS… وافق على إذن الموقع إذا ظهر.';
 navigator.geolocation.getCurrentPosition(pos=>{
-const lat=pos.coords.latitude.toFixed(6), lon=pos.coords.longitude.toFixed(6);
-const url=`https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
-document.getElementById('f-map').value=url;
-status.textContent=`تم حفظ الموقع: ${lat}, ${lon}`;
-window.open(url,'_blank');
+const lat=pos.coords.latitude.toFixed(7),lon=pos.coords.longitude.toFixed(7);
+const value=lat+', '+lon;
+document.getElementById('f-map').value=value;
+const accuracy=Number.isFinite(pos.coords.accuracy)?' (دقة تقريبية '+Math.round(pos.coords.accuracy)+' متر)':'';
+status.textContent='تم تحديد الموقع وحفظ الإحداثيات: '+value+accuracy;
 },err=>{
 let msg='تعذر تحديد الموقع.';
-if(err.code===1)msg='تم رفض إذن الموقع. فعّل Location للمتصفح ثم حاول مرة أخرى.';
+if(err.code===1)msg='تم رفض إذن الموقع. فعّل إذن الموقع للمتصفح ولموقع الجمعية ثم حاول مرة أخرى.';
 if(err.code===2)msg='تعذر تحديد الموقع حالياً. تأكد من تشغيل GPS/Location.';
 if(err.code===3)msg='انتهت مهلة تحديد الموقع. حاول مرة أخرى.';
-status.textContent=msg;
-alert(msg);
-},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+status.textContent=msg;alert(msg);
+},{enableHighAccuracy:true,timeout:30000,maximumAge:0});
 }
 function pickAppealLocation(){
 const status=document.getElementById('a-location-status');
@@ -5499,7 +5514,7 @@ const status=document.getElementById('f-status').value;
 if(!code||!members||!head||!phone||!identifier||!social||!hasSalary){alert('يرجى إدخال اسم رب الأسرة والهاتف ورقم العائلة وعدد الأفراد والمعرف والحالة الاجتماعية وتحديد هل لديه راتب');return}
 if(hasSalary==='نعم'&&!salarySource){alert('يرجى إدخال الجهة المانحة للراتب');return}
 if(families.some(x=>Number(x.c)===code)){alert('رقم العائلة مستخدم مسبقاً');return}
-const item={c:code,n:'عائلة '+head,head:head,phone:phone,createdAt:Date.now(),updatedAt:Date.now(),social:social,hasSalary:hasSalary,salarySource:salarySource,address:address,addressCode:addressCode?Number(addressCode):'',landmark:document.getElementById('f-landmark').value.trim(),map:document.getElementById('f-map').value.trim(),i:identifier,m:members,j:job||'غير محدد',s:(salary||'0')+' د.ع',h:housing||'غير محدد',r:rights||'غير محدد',st:status};
+const item={c:code,n:'عائلة '+head,head:head,phone:phone,createdAt:Date.now(),updatedAt:Date.now(),social:social,hasSalary:hasSalary,salarySource:salarySource,address:address,addressCode:addressCode?Number(addressCode):'',landmark:document.getElementById('f-landmark').value.trim(),map:normalizeMapFieldValue(document.getElementById('f-map').value),i:identifier,m:members,j:job||'غير محدد',s:(salary||'0')+' د.ع',h:housing||'غير محدد',r:rights||'غير محدد',st:status};
 families.unshift(item);
 try{
   const data=JSON.stringify(families);
@@ -5560,20 +5575,20 @@ function toggleEditSalarySource(){
 function pickEditLocation(){
   const status=document.getElementById('edit-location-status');
   if(!navigator.geolocation){alert('المتصفح لا يدعم تحديد الموقع.');return}
-  status.textContent='جارٍ تحديد موقع الهاتف…';
+  status.textContent='جارٍ تحديد موقع العائلة عبر GPS… وافق على إذن الموقع إذا ظهر.';
   navigator.geolocation.getCurrentPosition(pos=>{
-    const lat=pos.coords.latitude.toFixed(6),lon=pos.coords.longitude.toFixed(6);
-    const url=`https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
-    document.getElementById('e-map').value=url;
-    status.textContent=`تم تحديث الموقع: ${lat}, ${lon}`;
-    window.open(url,'_blank');
+    const lat=pos.coords.latitude.toFixed(7),lon=pos.coords.longitude.toFixed(7);
+    const value=lat+', '+lon;
+    document.getElementById('e-map').value=value;
+    const accuracy=Number.isFinite(pos.coords.accuracy)?' (دقة تقريبية '+Math.round(pos.coords.accuracy)+' متر)':'';
+    status.textContent='تم تحديث الموقع وحفظ الإحداثيات: '+value+accuracy;
   },err=>{
     let msg='تعذر تحديد الموقع.';
-    if(err.code===1)msg='تم رفض إذن الموقع. فعّل Location للمتصفح ثم حاول مرة أخرى.';
+    if(err.code===1)msg='تم رفض إذن الموقع. فعّل إذن الموقع للمتصفح ولموقع الجمعية ثم حاول مرة أخرى.';
     if(err.code===2)msg='تعذر تحديد الموقع حالياً.';
     if(err.code===3)msg='انتهت مهلة تحديد الموقع. حاول مرة أخرى.';
     status.textContent=msg; alert(msg);
-  },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+  },{enableHighAccuracy:true,timeout:30000,maximumAge:0});
 }
 async function saveFamilyEdit(){if(!hasAction('edit','families')){alert('ليس لديك صلاحية تعديل العوائل.');return}
   const x=getFamily();
@@ -5602,7 +5617,7 @@ async function saveFamilyEdit(){if(!hasAction('edit','families')){alert('ليس 
   const addressCode=addressResult.code!==''?String(addressResult.code):document.getElementById('e-address-code').value.trim();
   payload.addressCode=addressCode?Number(addressCode):'';
   payload.landmark=document.getElementById('e-landmark').value.trim();
-  payload.map=document.getElementById('e-map').value.trim();
+  payload.map=normalizeMapFieldValue(document.getElementById('e-map').value);
   payload.st=document.getElementById('e-status').value;
   try{
     const sb=window.warithSupabase||await window.warithSupabaseReady;
@@ -7342,7 +7357,7 @@ try{renderHomeDashboard();}catch(e){console.error('تعذر عرض لوحة ال
 
 
 <script defer src="/assets/work-calendar.js?v=20261205-6"></script>
-<script defer src="/assets/field-distribution-map.js?v=18"></script>
+<script defer src="/assets/field-distribution-map.js?v=19"></script>
 </body>
 <script>
 /* استرجاع حالتي المساعدات المحذوفتين */
