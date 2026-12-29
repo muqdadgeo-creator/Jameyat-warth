@@ -9,7 +9,7 @@
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#0b121b" name="theme-color"/>
 <title>جمعية السيدة فاطمة عليها السلام الخيرية</title>
-<script>(()=>{try{const v='fatima-v-20261229-family-statistics-v1';if(localStorage.getItem('warith_app_cache_version')!==v){localStorage.setItem('warith_app_cache_version',v);if('caches'in window)caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))));}}catch(e){}})();</script>
+<script>(()=>{try{const v='fatima-v-20261229-family-statistics-filters-v2';if(localStorage.getItem('warith_app_cache_version')!==v){localStorage.setItem('warith_app_cache_version',v);if('caches'in window)caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))));}}catch(e){}})();</script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;background:#f3f6f5;color:#193a33;font-family:Tahoma,Arial,sans-serif}
 body{min-height:100vh}.app{max-width:520px;min-height:100vh;margin:auto;background:#f3f6f5}
@@ -1467,6 +1467,24 @@ html[data-warith-theme="black"] #exportModalBackdrop .export-modal .sub{
 </section>
 <section class="screen" id="family-statistics">
 <div class="top"><button class="back" onclick="showScreen('families')">← رجوع</button><div class="screen-title">السجل الإحصائي للعوائل</div></div>
+<div class="actions" style="margin:0 0 8px"><button class="action" type="button" onclick="toggleFamilyStatsFilters()">☷ الفلاتر <span id="familyStatsFilterArrow">⌄</span></button></div>
+<div class="card" id="familyStatsFilters" style="display:none;padding:12px;margin-bottom:10px">
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px" id="familyStatsFilterGrid">
+<div><label class="fl">حالة العائلة</label><select id="fs-status" multiple><option value="الكل">الكل</option></select></div>
+<div><label class="fl">الحالة الاجتماعية</label><select id="fs-social" multiple><option value="الكل">الكل</option></select></div>
+<div><label class="fl">نوع السكن</label><select id="fs-housing" multiple><option value="الكل">الكل</option></select></div>
+<div><label class="fl">عمل المعيل</label><select id="fs-job" multiple><option value="الكل">الكل</option></select></div>
+<div><label class="fl">الموقف من الحقوق</label><select id="fs-rights" multiple><option value="الكل">الكل</option></select></div>
+<div><label class="fl">هل لديه راتب</label><select id="fs-hasSalary" multiple><option value="الكل">الكل</option></select></div>
+<div><label class="fl">الجهة المانحة</label><select id="fs-source" multiple><option value="الكل">الكل</option></select></div>
+<div><label class="fl">عدد أفراد الأسرة</label><select id="fs-members" multiple><option value="الكل">الكل</option><option value="under5">أقل من ٥</option><option value="5to7">٥–٧</option><option value="over7">أكثر من ٧</option><option value="بلا">بلا</option></select></div>
+<div><label class="fl">مقدار الراتب</label><select id="fs-salary" multiple><option value="الكل">الكل</option><option value="under301">أقل من ٣٠١</option><option value="301to600">٣٠١–٦٠٠</option><option value="over600">أكثر من ٦٠٠</option><option value="بلا">بلا</option></select></div>
+<div><label class="fl">توفر الموقع</label><select id="fs-location" multiple><option value="الكل">الكل</option><option>نعم</option><option>لا</option></select></div>
+<div><label class="fl">العنوان</label><select id="fs-address" multiple><option value="الكل">الكل</option></select></div>
+<div><label class="fl">المعرف</label><select id="fs-identifier" multiple><option value="الكل">الكل</option></select></div>
+</div>
+<div style="display:flex;gap:8px;margin-top:10px"><button class="action primary" type="button" onclick="resetFamilyStatsFilters()">إعادة ضبط الفلاتر</button><button class="action" type="button" onclick="toggleFamilyStatsFilters(false)">إخفاء</button></div>
+</div>
 <div class="card" style="padding:12px;margin-bottom:10px">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>الإحصائية العامة</b><span class="sub" id="familyStatsUpdated">تُحدّث عند فتح السجل</span></div>
 <div class="stats" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px">
@@ -4067,8 +4085,97 @@ function familyStatsSalaryValue(value){
   const numeric=normalized.replace(/[^0-9.]/g,'');if(!numeric)return null;
   const n=Number(numeric);return Number.isFinite(n)?n:null;
 }
+const familyStatsFilterIds=['fs-status','fs-social','fs-housing','fs-job','fs-rights','fs-hasSalary','fs-source','fs-members','fs-salary','fs-location','fs-address','fs-identifier'];
+const familyStatsFilterLabels={'fs-status':'حالة العائلة','fs-social':'الحالة الاجتماعية','fs-housing':'نوع السكن','fs-job':'عمل المعيل','fs-rights':'الموقف من الحقوق','fs-hasSalary':'هل لديه راتب','fs-source':'الجهة المانحة','fs-members':'عدد أفراد الأسرة','fs-salary':'مقدار الراتب','fs-location':'توفر الموقع','fs-address':'العنوان','fs-identifier':'المعرف'};
+function familyStatsSelected(id){const el=document.getElementById(id);if(!el)return ['الكل'];const v=[...el.selectedOptions].map(o=>o.value);return !v.length||v.includes('الكل')?['الكل']:v;}
+function familyStatsSetOptions(id,values){
+  const el=document.getElementById(id);if(!el)return;
+  const current=[...el.selectedOptions].map(o=>o.value);
+  const opts=['الكل',...new Set(values.map(v=>String(v??'').trim()).filter(Boolean))];
+  el.innerHTML=opts.map(v=>'<option value="'+escapeHtml(v)+'">'+escapeHtml(v)+'</option>').join('');
+  [...el.options].forEach(o=>o.selected=current.includes(o.value));
+  if(![...el.selectedOptions].length)el.options[0].selected=true;
+}
+function initFamilyStatsPopupFilters(){
+  familyStatsFilterIds.forEach(id=>{
+    const sel=document.getElementById(id);if(!sel)return;
+    let wrap=sel.closest('.family-filter-popup-wrap');
+    if(!wrap){
+      wrap=document.createElement('div');wrap.className='family-filter-popup-wrap';
+      sel.parentNode.insertBefore(wrap,sel);wrap.appendChild(sel);sel.classList.add('family-filter-popup-select');
+      const btn=document.createElement('button');btn.type='button';btn.className='family-filter-popup-btn';
+      btn.addEventListener('click',e=>{e.stopPropagation();const menu=wrap.querySelector('.family-filter-popup-menu');const opening=!menu.classList.contains('open');document.querySelectorAll('.family-filter-popup-menu.open').forEach(m=>m.classList.remove('open'));if(opening)menu.classList.add('open');});
+      const menu=document.createElement('div');menu.className='family-filter-popup-menu';menu.addEventListener('click',e=>e.stopPropagation());
+      wrap.appendChild(btn);wrap.appendChild(menu);
+    }
+  });
+  if(!window.__familyStatsPopupOutsideHandler){window.__familyStatsPopupOutsideHandler=true;document.addEventListener('click',()=>document.querySelectorAll('.family-filter-popup-menu.open').forEach(m=>m.classList.remove('open')));}
+  refreshFamilyStatsPopupFilters();
+}
+function refreshFamilyStatsPopupFilters(){
+  familyStatsFilterIds.forEach(id=>{
+    const sel=document.getElementById(id);if(!sel)return;
+    const wrap=sel.closest('.family-filter-popup-wrap');if(!wrap)return;
+    const btn=wrap.querySelector('.family-filter-popup-btn'),menu=wrap.querySelector('.family-filter-popup-menu');
+    const selected=[...sel.options].filter(o=>o.selected).map(o=>o.value),active=selected.filter(v=>v!=='الكل');
+    btn.textContent=familyStatsFilterLabels[id]+': '+(!active.length||selected.includes('الكل')?'الكل':active.length<=2?active.join('، '):active.slice(0,2).join('، ')+' +'+(active.length-2));
+    menu.innerHTML='';
+    [...sel.options].forEach(opt=>{
+      const label=document.createElement('label');label.className='family-filter-popup-option';
+      const cb=document.createElement('input');cb.type='checkbox';cb.checked=opt.selected;
+      cb.addEventListener('change',()=>{
+        if(opt.value==='الكل'&&cb.checked){[...sel.options].forEach(o=>o.selected=o.value==='الكل');}
+        else{const all=[...sel.options].find(o=>o.value==='الكل');if(all)all.selected=false;opt.selected=cb.checked;if(![...sel.options].some(o=>o.selected)&&all)all.selected=true;}
+        refreshFamilyStatsPopupFilters();renderFamilyStatistics();
+      });
+      const span=document.createElement('span');span.textContent=opt.textContent;label.appendChild(cb);label.appendChild(span);menu.appendChild(label);
+    });
+  });
+}
+function populateFamilyStatsFilters(){
+  const all=(Array.isArray(families)?families:[]).filter(f=>!isHiddenRecord(f));
+  const values=fn=>[...new Set(all.map(fn).map(v=>String(v??'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+  familyStatsSetOptions('fs-status',values(f=>f.st));
+  familyStatsSetOptions('fs-social',values(f=>f.social));
+  familyStatsSetOptions('fs-housing',values(f=>f.h));
+  familyStatsSetOptions('fs-job',values(f=>f.j));
+  familyStatsSetOptions('fs-rights',values(f=>f.r));
+  familyStatsSetOptions('fs-hasSalary',values(f=>f.hasSalary));
+  familyStatsSetOptions('fs-source',values(f=>f.salarySource));
+  familyStatsSetOptions('fs-address',values(f=>f.address));
+  familyStatsSetOptions('fs-identifier',values(f=>f.i));
+  initFamilyStatsPopupFilters();
+}
+function familyStatsMemberBand(f){
+  const n=Number(f.m);if(f.m===null||f.m===undefined||String(f.m).trim()===''||!Number.isFinite(n))return 'بلا';
+  if(n<5)return 'under5';if(n<=7)return '5to7';return 'over7';
+}
+function familyStatsSalaryBand(f){
+  const n=familyStatsSalaryValue(f.s);if(n===null)return 'بلا';
+  if(n<301)return 'under301';if(n<=600)return '301to600';return 'over600';
+}
+function familyStatsMatches(f){
+  const map={ 'fs-status':f.st,'fs-social':f.social,'fs-housing':f.h,'fs-job':f.j,'fs-rights':f.r,'fs-hasSalary':f.hasSalary,'fs-source':f.salarySource,'fs-address':f.address,'fs-identifier':f.i };
+  for(const id of Object.keys(map)){const selected=familyStatsSelected(id);if(!selected.includes('الكل')&&!selected.includes(familyStatsNormalize(map[id])))return false;}
+  const members=familyStatsSelected('fs-members');if(!members.includes('الكل')&&!members.includes(familyStatsMemberBand(f)))return false;
+  const salary=familyStatsSelected('fs-salary');if(!salary.includes('الكل')&&!salary.includes(familyStatsSalaryBand(f)))return false;
+  const location=familyStatsSelected('fs-location');if(!location.includes('الكل')&&!location.includes(String(f.map??'').trim()?'نعم':'لا'))return false;
+  return true;
+}
+function toggleFamilyStatsFilters(force){
+  const el=document.getElementById('familyStatsFilters');if(!el)return;
+  const show=typeof force==='boolean'?force:el.style.display==='none'||!el.style.display;
+  el.style.display=show?'block':'none';
+  const arrow=document.getElementById('familyStatsFilterArrow');if(arrow)arrow.textContent=show?'⌃':'⌄';
+  if(show)populateFamilyStatsFilters();
+}
+function resetFamilyStatsFilters(){
+  familyStatsFilterIds.forEach(id=>{const el=document.getElementById(id);if(el)[...el.options].forEach(o=>o.selected=o.value==='الكل');});
+  refreshFamilyStatsPopupFilters();renderFamilyStatistics();
+}
 function renderFamilyStatistics(){
-  const all=(Array.isArray(families)?families:[]).filter(f=>!isHiddenRecord(f)),total=all.length;
+  if(document.getElementById('familyStatsFilters')?.style.display!=='none')populateFamilyStatsFilters();
+  const all=(Array.isArray(families)?families:[]).filter(f=>!isHiddenRecord(f)&&familyStatsMatches(f)),total=all.length;
   const located=all.filter(f=>String(f.map??'').trim()).length,groups=[];
   const add=(title,rows)=>groups.push(familyStatsCard(title,rows,total));
   add('حالة العائلة',familyStatsCounts(all,f=>f.st));
