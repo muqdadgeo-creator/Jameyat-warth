@@ -4063,7 +4063,9 @@ function familyStatsCounts(items,getter){
 }
 function familyStatsSalaryValue(value){
   const raw=String(value??'').trim();if(!raw)return null;
-  const n=Number(raw.replace(/[^0-9.]/g,''));return Number.isFinite(n)?n:null;
+  const normalized=raw.replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+  const numeric=normalized.replace(/[^0-9.]/g,'');if(!numeric)return null;
+  const n=Number(numeric);return Number.isFinite(n)?n:null;
 }
 function renderFamilyStatistics(){
   const all=(Array.isArray(families)?families:[]).filter(f=>!isHiddenRecord(f)),total=all.length;
