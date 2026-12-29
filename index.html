@@ -4823,13 +4823,13 @@ function storedMapOpenUrl(value){
   const raw=String(value??'').trim();
   if(!raw)return '';
   const normalized=typeof normalizeMapCoordinateText==='function'?normalizeMapCoordinateText(raw):raw;
-  const pair=normalized.match(/^(-?\\d+(?:\\.\\d+)?)\\s*,\\s*(-?\\d+(?:\\.\\d+)?)$/);
-  if(pair){
-    const lat=Number(pair[1]),lon=Number(pair[2]);
+  const parts=normalized.split(',');
+  if(parts.length===2){
+    const lat=Number(parts[0].trim()),lon=Number(parts[1].trim());
     if(Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180)
       return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(lat+','+lon);
   }
-  if(/^https?:\\/\\//i.test(raw))return raw;
+  if(raw.startsWith('https://')||raw.startsWith('http://'))return raw;
   return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(raw);
 }
 function openDonorLocationById(donorId,fallbackAddress=''){
