@@ -9,7 +9,7 @@
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#0b121b" name="theme-color"/>
 <title>جمعية السيدة فاطمة عليها السلام الخيرية</title>
-<script>(()=>{try{const v='fatima-v-20261230-family-program-receipt-filter-v1';if(localStorage.getItem('warith_app_cache_version')!==v){localStorage.setItem('warith_app_cache_version',v);if('caches'in window)caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))));}}catch(e){}})();</script>
+<script>(()=>{try{const v='fatima-v-20261230-family-program-name-filter-v2';if(localStorage.getItem('warith_app_cache_version')!==v){localStorage.setItem('warith_app_cache_version',v);if('caches'in window)caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))));}}catch(e){}})();</script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;background:#f3f6f5;color:#193a33;font-family:Tahoma,Arial,sans-serif}
 body{min-height:100vh}.app{max-width:520px;min-height:100vh;margin:auto;background:#f3f6f5}
@@ -1485,6 +1485,7 @@ html[data-warith-theme="black"] #exportModalBackdrop .export-modal .sub{
 <div><label class="fl">مقدار الراتب</label><select id="fs-salary" multiple><option value="الكل">الكل</option><option value="under301">أقل من ٣٠١</option><option value="301to600">٣٠١–٦٠٠</option><option value="over600">أكثر من ٦٠٠</option><option value="بلا">بلا</option></select></div>
 <div><label class="fl">توفر الموقع</label><select id="fs-location" multiple><option value="الكل">الكل</option><option>نعم</option><option>لا</option></select></div>
 <div><label class="fl">استلام البرامج</label><select id="fs-program" multiple><option value="الكل">الكل</option><option value="received">استلم برنامجاً</option><option value="never">لم يستلم برنامجاً</option></select></div>
+<div><label class="fl">اسم البرنامج</label><select id="fs-program-name" multiple><option value="الكل">الكل</option></select></div>
 <div><label class="fl">العنوان</label><select id="fs-address" multiple><option value="الكل">الكل</option></select></div>
 <div><label class="fl">المعرف</label><select id="fs-identifier" multiple><option value="الكل">الكل</option></select></div>
 </div>
@@ -4094,8 +4095,8 @@ function familyStatsSalaryValue(value){
   const numeric=normalized.replace(/[^0-9.]/g,'');if(!numeric)return null;
   const n=Number(numeric);return Number.isFinite(n)?n:null;
 }
-const familyStatsFilterIds=['fs-status','fs-social','fs-housing','fs-job','fs-rights','fs-hasSalary','fs-source','fs-members','fs-salary','fs-location','fs-program','fs-address','fs-identifier'];
-const familyStatsFilterLabels={'fs-status':'حالة العائلة','fs-social':'الحالة الاجتماعية','fs-housing':'نوع السكن','fs-job':'عمل المعيل','fs-rights':'الموقف من الحقوق','fs-hasSalary':'هل لديه راتب','fs-source':'الجهة المانحة','fs-members':'عدد أفراد الأسرة','fs-salary':'مقدار الراتب','fs-location':'توفر الموقع','fs-program':'استلام البرامج','fs-address':'العنوان','fs-identifier':'المعرف'};
+const familyStatsFilterIds=['fs-status','fs-social','fs-housing','fs-job','fs-rights','fs-hasSalary','fs-source','fs-members','fs-salary','fs-location','fs-program','fs-program-name','fs-address','fs-identifier'];
+const familyStatsFilterLabels={'fs-status':'حالة العائلة','fs-social':'الحالة الاجتماعية','fs-housing':'نوع السكن','fs-job':'عمل المعيل','fs-rights':'الموقف من الحقوق','fs-hasSalary':'هل لديه راتب','fs-source':'الجهة المانحة','fs-members':'عدد أفراد الأسرة','fs-salary':'مقدار الراتب','fs-location':'توفر الموقع','fs-program':'استلام البرامج','fs-program-name':'اسم البرنامج','fs-address':'العنوان','fs-identifier':'المعرف'};
 function familyStatsSelected(id){const el=document.getElementById(id);if(!el)return ['الكل'];const v=[...el.selectedOptions].map(o=>o.value);return !v.length||v.includes('الكل')?['الكل']:v;}
 function familyStatsSetOptions(id,values){
   const el=document.getElementById(id);if(!el)return;
@@ -4153,6 +4154,7 @@ function populateFamilyStatsFilters(){
   familyStatsSetOptions('fs-source',['بلا',...values(f=>f.salarySource)]);
   familyStatsSetOptions('fs-address',['بلا',...values(f=>f.address)]);
   familyStatsSetOptions('fs-identifier',['بلا',...values(f=>f.i)]);
+  familyStatsSetOptions('fs-program-name',[...new Set((Array.isArray(programs)?programs:[]).filter(p=>!isHiddenRecord(p)).map(p=>String(p.name??'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar')));
   initFamilyStatsPopupFilters();
 }
 function familyStatsMemberBand(f){
@@ -4162,6 +4164,17 @@ function familyStatsMemberBand(f){
 function familyStatsSalaryBand(f){
   const n=familyStatsSalaryValue(f.s);if(n===null)return 'بلا';
   if(n<301)return 'under301';if(n<=600)return '301to600';return 'over600';
+}
+function familyReceivedNamedProgram(code,names){
+  const wanted=new Set(names.map(v=>String(v).trim()));
+  return (Array.isArray(programs)?programs:[]).some(p=>{
+    if(isHiddenRecord(p)||!wanted.has(String(p.name??'').trim()))return false;
+    const raw=Array.isArray(p.families)?p.families:(Array.isArray(p.familyCodes)?p.familyCodes.map(familyCode=>({familyCode})):[]);
+    return raw.some(v=>{
+      const familyCode=typeof v==='object'?v?.familyCode:v;
+      return Number(familyCode)===Number(code)&&typeof v==='object'&&followupIsReceived(v?.received);
+    });
+  });
 }
 function familyStatsMatches(f){
   const map={ 'fs-status':f.st,'fs-social':f.social,'fs-housing':f.h,'fs-job':f.j,'fs-rights':f.r,'fs-hasSalary':f.hasSalary,'fs-source':f.salarySource,'fs-address':f.address,'fs-identifier':f.i };
@@ -4174,6 +4187,8 @@ function familyStatsMatches(f){
     const received=!!followupLatestReceivedProgram(f.c);
     if(!program.includes(received?'received':'never'))return false;
   }
+  const programNames=familyStatsSelected('fs-program-name');
+  if(!programNames.includes('الكل')&&!familyReceivedNamedProgram(f.c,programNames))return false;
   return true;
 }
 function toggleFamilyStatsFilters(force){
