@@ -1422,7 +1422,11 @@ html[data-warith-theme="black"] #exportModalBackdrop .export-modal .sub{
 <div id="filesList"></div>
 </section>
 <section class="screen" id="families">
-<div class="top"><button class="back" onclick="showScreen('home')">← رجوع</button><div class="screen-title">العوائل</div><div class="count" id="count"></div></div>
+<div class="top"><button class="back" onclick="showScreen('home')">← رجوع</button><div class="screen-title">العوائل</div><div class="count" id="count"></div></div><div class="family-section-tabs" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:9px 0 12px">
+<button class="action primary" type="button" onclick="showScreen('families')" style="min-width:0;padding:11px 4px;font-size:11px">👨‍👩‍👧 العوائل</button>
+<button class="action" type="button" onclick="showScreen('family-followup')" style="min-width:0;padding:11px 4px;font-size:11px">📋 متابعة العوائل</button>
+<button class="action" type="button" onclick="showScreen('family-statistics')" style="min-width:0;padding:11px 4px;font-size:11px">📊 السجل الإحصائي</button>
+</div>
 <div class="search"><span>🔎</span><input id="q" oninput="renderFamilies()" placeholder="ابحث برقم العائلة أو المعرف أو الاسم"/><button id="familyAdvancedFilterBtn" onclick="toggleFamilyFilters()">☷</button></div>
 <div class="filterbar" id="familyQuickFilters">
 <button class="chip active" data-family-quick="all" onclick="setFamilyQuickFilter('all')">الكل</button>
@@ -1451,11 +1455,7 @@ html[data-warith-theme="black"] #exportModalBackdrop .export-modal .sub{
 <div style="display:flex;gap:8px;margin-top:9px"><button class="action primary" onclick="resetFamilyFilters()" style="flex:1" type="button">إعادة ضبط الفلاتر</button><button class="action" onclick="toggleFamilyFilters()" style="flex:1" type="button">إخفاء</button></div>
 </div>
 <div class="actions"><button class="action primary" onclick="showScreen('add-family')">＋ إضافة عائلة</button><button class="action" onclick="toggleFamilySort()" type="button">↕ ترتيب</button><button class="action" onclick="openExportModal('families')" type="button">📤 تصدير السجل</button></div>
-<div class="family-section-tabs" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:9px 0 12px">
-<button class="action primary" type="button" onclick="showScreen('families')" style="min-width:0;padding:11px 4px;font-size:11px">👨‍👩‍👧 العوائل</button>
-<button class="action" type="button" onclick="showScreen('family-followup')" style="min-width:0;padding:11px 4px;font-size:11px">📋 متابعة العوائل</button>
-<button class="action" type="button" onclick="showScreen('family-statistics')" style="min-width:0;padding:11px 4px;font-size:11px">📊 السجل الإحصائي</button>
-</div>
+
 <div class="card" id="familySortPanel" style="display:none;margin-top:8px;padding:10px">
 <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center">
 <select class="forminput" id="familySortField" onchange="applyFamilySort()">
@@ -1466,7 +1466,11 @@ html[data-warith-theme="black"] #exportModalBackdrop .export-modal .sub{
 <div id="familyList"></div>
 </section>
 <section class="screen" id="family-statistics">
-<div class="top"><button class="back" onclick="showScreen('families')">← رجوع</button><div class="screen-title">السجل الإحصائي للعوائل</div></div>
+<div class="top"><button class="back" onclick="showScreen('families')">← رجوع</button><div class="screen-title">السجل الإحصائي للعوائل</div></div><div class="family-section-tabs" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:9px 0 12px">
+<button class="action primary" type="button" onclick="showScreen('families')" style="min-width:0;padding:11px 4px;font-size:11px">👨‍👩‍👧 العوائل</button>
+<button class="action" type="button" onclick="showScreen('family-followup')" style="min-width:0;padding:11px 4px;font-size:11px">📋 متابعة العوائل</button>
+<button class="action" type="button" onclick="showScreen('family-statistics')" style="min-width:0;padding:11px 4px;font-size:11px">📊 السجل الإحصائي</button>
+</div>
 <div class="actions" style="margin:0 0 8px"><button class="action" type="button" onclick="toggleFamilyStatsFilters()">☷ الفلاتر <span id="familyStatsFilterArrow">⌄</span></button></div>
 <div class="card" id="familyStatsFilters" style="display:none;padding:12px;margin-bottom:10px">
 <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px" id="familyStatsFilterGrid">
@@ -4135,15 +4139,15 @@ function refreshFamilyStatsPopupFilters(){
 function populateFamilyStatsFilters(){
   const all=(Array.isArray(families)?families:[]).filter(f=>!isHiddenRecord(f));
   const values=fn=>[...new Set(all.map(fn).map(v=>String(v??'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
-  familyStatsSetOptions('fs-status',values(f=>f.st));
-  familyStatsSetOptions('fs-social',values(f=>f.social));
-  familyStatsSetOptions('fs-housing',values(f=>f.h));
-  familyStatsSetOptions('fs-job',values(f=>f.j));
-  familyStatsSetOptions('fs-rights',values(f=>f.r));
-  familyStatsSetOptions('fs-hasSalary',values(f=>f.hasSalary));
-  familyStatsSetOptions('fs-source',values(f=>f.salarySource));
-  familyStatsSetOptions('fs-address',values(f=>f.address));
-  familyStatsSetOptions('fs-identifier',values(f=>f.i));
+  familyStatsSetOptions('fs-status',['بلا',...values(f=>f.st)]);
+  familyStatsSetOptions('fs-social',['بلا',...values(f=>f.social)]);
+  familyStatsSetOptions('fs-housing',['بلا',...values(f=>f.h)]);
+  familyStatsSetOptions('fs-job',['بلا',...values(f=>f.j)]);
+  familyStatsSetOptions('fs-rights',['بلا',...values(f=>f.r)]);
+  familyStatsSetOptions('fs-hasSalary',['بلا',...values(f=>f.hasSalary)]);
+  familyStatsSetOptions('fs-source',['بلا',...values(f=>f.salarySource)]);
+  familyStatsSetOptions('fs-address',['بلا',...values(f=>f.address)]);
+  familyStatsSetOptions('fs-identifier',['بلا',...values(f=>f.i)]);
   initFamilyStatsPopupFilters();
 }
 function familyStatsMemberBand(f){
