@@ -1206,6 +1206,35 @@ function selectWarithTheme(theme){applyWarithTheme(theme,true)}function openThem
 @media(max-width:380px){.inventory-action-row{gap:5px}.inventory-action-row .inventory-move-btn{flex-basis:23%;font-size:10px}.inventory-action-row .inventory-search input{font-size:10px}}
 </style><link rel="stylesheet" href="/assets/work-calendar.css?v=20261229-black-v4">
 <link rel="stylesheet" href="assets/field-distribution-map.css?v=10">
+<style id="warith-black-export-modal-fix-v1">
+/* إصلاح نافذة تصدير السجل في الثيم الأسود */
+html[data-warith-theme="black"] #exportModalBackdrop .export-modal{
+  background:rgba(15,30,45,.94)!important;
+  color:#f4f7fb!important;
+  border:1px solid rgba(190,211,228,.28)!important;
+  -webkit-backdrop-filter:blur(16px) saturate(125%)!important;
+  backdrop-filter:blur(16px) saturate(125%)!important;
+}
+html[data-warith-theme="black"] #exportModalBackdrop .export-col{
+  background:rgba(35,54,70,.72)!important;
+  border:1px solid rgba(190,211,228,.25)!important;
+  color:#f4f7fb!important;
+}
+html[data-warith-theme="black"] #exportModalBackdrop .export-col,
+html[data-warith-theme="black"] #exportModalBackdrop .export-col span{
+  color:#f4f7fb!important;
+  -webkit-text-fill-color:#f4f7fb!important;
+}
+html[data-warith-theme="black"] #exportModalBackdrop .export-col input[type="checkbox"]{
+  accent-color:#d5ad68!important;
+  color-scheme:dark!important;
+}
+html[data-warith-theme="black"] #exportModalBackdrop .export-modal h3,
+html[data-warith-theme="black"] #exportModalBackdrop .export-modal .sub{
+  color:#f4f7fb!important;
+  -webkit-text-fill-color:#f4f7fb!important;
+}
+</style>
 </head>
 <body>
 <div class="app">
