@@ -9,7 +9,7 @@
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#0b121b" name="theme-color"/>
 <title>جمعية السيدة فاطمة عليها السلام الخيرية</title>
-<script>(()=>{try{const v='fatima-v-20261229-family-coordinate-open-v5';if(localStorage.getItem('warith_app_cache_version')!==v){localStorage.setItem('warith_app_cache_version',v);if('caches'in window)caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))));}}catch(e){}})();</script>
+<script>(()=>{try{const v='fatima-v-20261229-family-statistics-v1';if(localStorage.getItem('warith_app_cache_version')!==v){localStorage.setItem('warith_app_cache_version',v);if('caches'in window)caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))));}}catch(e){}})();</script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;background:#f3f6f5;color:#193a33;font-family:Tahoma,Arial,sans-serif}
 body{min-height:100vh}.app{max-width:520px;min-height:100vh;margin:auto;background:#f3f6f5}
@@ -1451,7 +1451,11 @@ html[data-warith-theme="black"] #exportModalBackdrop .export-modal .sub{
 <div style="display:flex;gap:8px;margin-top:9px"><button class="action primary" onclick="resetFamilyFilters()" style="flex:1" type="button">إعادة ضبط الفلاتر</button><button class="action" onclick="toggleFamilyFilters()" style="flex:1" type="button">إخفاء</button></div>
 </div>
 <div class="actions"><button class="action primary" onclick="showScreen('add-family')">＋ إضافة عائلة</button><button class="action" onclick="toggleFamilySort()" type="button">↕ ترتيب</button><button class="action" onclick="openExportModal('families')" type="button">📤 تصدير السجل</button></div>
-<div class="actions"><button class="action" onclick="showScreen('family-followup')" type="button">📋 متابعة العوائل</button></div>
+<div class="family-section-tabs" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:9px 0 12px">
+<button class="action primary" type="button" onclick="showScreen('families')" style="min-width:0;padding:11px 4px;font-size:11px">👨‍👩‍👧 العوائل</button>
+<button class="action" type="button" onclick="showScreen('family-followup')" style="min-width:0;padding:11px 4px;font-size:11px">📋 متابعة العوائل</button>
+<button class="action" type="button" onclick="showScreen('family-statistics')" style="min-width:0;padding:11px 4px;font-size:11px">📊 السجل الإحصائي</button>
+</div>
 <div class="card" id="familySortPanel" style="display:none;margin-top:8px;padding:10px">
 <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center">
 <select class="forminput" id="familySortField" onchange="applyFamilySort()">
@@ -1460,6 +1464,16 @@ html[data-warith-theme="black"] #exportModalBackdrop .export-modal .sub{
 <button class="action" id="familySortDir" onclick="toggleFamilySortDirection()" type="button">↑ تصاعدي</button>
 </div></div>
 <div id="familyList"></div>
+</section>
+<section class="screen" id="family-statistics">
+<div class="top"><button class="back" onclick="showScreen('families')">← رجوع</button><div class="screen-title">السجل الإحصائي للعوائل</div></div>
+<div class="card" style="padding:12px;margin-bottom:10px">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>الإحصائية العامة</b><span class="sub" id="familyStatsUpdated">تُحدّث عند فتح السجل</span></div>
+<div class="stats" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px">
+<div class="stat" style="text-align:center"><b id="familyStatsTotal">0</b><span>إجمالي العوائل المسجلة</span></div>
+<div class="stat" style="text-align:center"><b id="familyStatsLocated">0</b><span>المواقع المتوفرة</span></div>
+</div></div><div id="familyStatisticsContent"></div>
+<div class="actions" style="margin-top:10px"><button class="action" type="button" onclick="renderFamilyStatistics()">↻ تحديث الإحصائيات</button></div>
 </section>
 <section class="screen" id="family-followup">
 <div class="top"><button class="back" onclick="showScreen('families')">← رجوع</button><div class="screen-title">متابعة العوائل</div></div>
@@ -3353,7 +3367,7 @@ function deleteCentralFile(i){if(!hasAction('delete','files-center')){alert('ل�
 
 function goBackFromInKindDonations(){const u=currentUser();showScreen(u&&u.active!==false&&normalizeRole(u.role)==='مسؤول المخزن'&&!hasPermission('donations')?'inventory':'donations')}
 function resetNewFamilyEntryForm(){['f-head','f-phone','f-members','f-job','f-salary-source','f-salary','f-rights','f-id','f-address','f-landmark','f-address-code','f-map'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});['f-social','f-has-salary','f-housing'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});const status=document.getElementById('f-status');if(status)status.value='مستمر';const code=document.getElementById('f-code');if(code){code.value=String(nextFamilyCode());code.readOnly=true;}const file=document.getElementById('family-attachment-input');if(file)file.value='';const attachments=document.getElementById('new-family-attachments');if(attachments)attachments.innerHTML='';const location=document.getElementById('location-status');if(location)location.textContent='اضغط «إضافة موقع» لتحديد الموقع الحالي.';const note=document.getElementById('f-address-code-note');if(note)note.textContent='سيُحدد تلقائياً من عنوان السكن.';if(typeof toggleSalarySource==='function')toggleSalarySource();}
-function showScreen(id){if(!['home','settings-hub','theme-settings'].includes(id)&&!canAccessScreen(id)){alert('ليس لديك صلاحية الوصول إلى هذا القسم.');return}document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));const target=document.getElementById(id);if(!target)return;target.classList.add('active');window.scrollTo(0,0);if(id==='home')renderHomeDashboard();if(id==='files-center')renderFilesCenter();if(id==='families'){populateFamilyFilterOptions();renderFamilies();}if(id==='family-followup')renderFamilyFollowup();if(id==='add-family'&&editingFamilyCode===null)resetNewFamilyEntryForm();if(id==='add-appeal'&&editingAppealIndex===null){if(window.warithPreserveAppealPrefillOnce)window.warithPreserveAppealPrefillOnce=false;else resetAppealForm();}if(id==='family-detail'){renderFamilyDetail();showFamilyTab('data');}if(id==='family-members')renderMembers();if(id==='add-member'&&editingMemberIndex===null)resetMemberForm();if(id==='donations'){if(window.warithSkipDonationDefaultTabOnce){window.warithSkipDonationDefaultTabOnce=false;}else{switchDonationTab('donors');}}if(id==='inventory'){renderInventory();}if(id==='activities'){switchActivityTab('help');renderActivities();}if(id==='add-activity'&&editingActivityIndex===null)resetActivityForm();if(id==='donors'){switchDonationTab('donors');}if(id==='add-donor'&&editingDonorIndex===null)resetDonorForm();if(id==='add-donation'){if(editingDonationIndex===null)resetDonationForm();const refreshDonationLists=()=>{const form=document.getElementById('add-donation');if(!form?.classList.contains('active'))return;const donorId=document.getElementById('dn-donor')?.value||'';const beneficiaryCode=document.getElementById('dn-beneficiary')?.value||'';const appealId=document.getElementById('dn-appeal')?.value||'';const beneficiaryName=beneficiaryCode?(families.find(f=>String(f.c)===String(beneficiaryCode))?.n||''):'';populateDonors(donorId);populateDonationBeneficiaries(beneficiaryCode,beneficiaryName);populateAppealDonations(appealId);};if(warithSyncReady){refreshDonationLists();}else{initWarithCloudSync().then(refreshDonationLists).catch(e=>console.warn('تحديث قوائم نافذة تسجيل التبرع بعد المزامنة فشل:',e));}}if(id==='appeals')renderAppeals();if(id==='appeal-detail'&&selectedAppealIndex!==null)openAppeal(selectedAppealIndex);if(id==='add-appeal'&&editingAppealIndex===null)resetAppealForm();if(id==='reports'){setDefaultReportDates();renderActiveReport();}}
+function showScreen(id){if(!['home','settings-hub','theme-settings'].includes(id)&&!canAccessScreen(id)){alert('ليس لديك صلاحية الوصول إلى هذا القسم.');return}document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));const target=document.getElementById(id);if(!target)return;target.classList.add('active');window.scrollTo(0,0);if(id==='home')renderHomeDashboard();if(id==='files-center')renderFilesCenter();if(id==='families'){populateFamilyFilterOptions();renderFamilies();}if(id==='family-statistics')renderFamilyStatistics();if(id==='family-followup')renderFamilyFollowup();if(id==='add-family'&&editingFamilyCode===null)resetNewFamilyEntryForm();if(id==='add-appeal'&&editingAppealIndex===null){if(window.warithPreserveAppealPrefillOnce)window.warithPreserveAppealPrefillOnce=false;else resetAppealForm();}if(id==='family-detail'){renderFamilyDetail();showFamilyTab('data');}if(id==='family-members')renderMembers();if(id==='add-member'&&editingMemberIndex===null)resetMemberForm();if(id==='donations'){if(window.warithSkipDonationDefaultTabOnce){window.warithSkipDonationDefaultTabOnce=false;}else{switchDonationTab('donors');}}if(id==='inventory'){renderInventory();}if(id==='activities'){switchActivityTab('help');renderActivities();}if(id==='add-activity'&&editingActivityIndex===null)resetActivityForm();if(id==='donors'){switchDonationTab('donors');}if(id==='add-donor'&&editingDonorIndex===null)resetDonorForm();if(id==='add-donation'){if(editingDonationIndex===null)resetDonationForm();const refreshDonationLists=()=>{const form=document.getElementById('add-donation');if(!form?.classList.contains('active'))return;const donorId=document.getElementById('dn-donor')?.value||'';const beneficiaryCode=document.getElementById('dn-beneficiary')?.value||'';const appealId=document.getElementById('dn-appeal')?.value||'';const beneficiaryName=beneficiaryCode?(families.find(f=>String(f.c)===String(beneficiaryCode))?.n||''):'';populateDonors(donorId);populateDonationBeneficiaries(beneficiaryCode,beneficiaryName);populateAppealDonations(appealId);};if(warithSyncReady){refreshDonationLists();}else{initWarithCloudSync().then(refreshDonationLists).catch(e=>console.warn('تحديث قوائم نافذة تسجيل التبرع بعد المزامنة فشل:',e));}}if(id==='appeals')renderAppeals();if(id==='appeal-detail'&&selectedAppealIndex!==null)openAppeal(selectedAppealIndex);if(id==='add-appeal'&&editingAppealIndex===null)resetAppealForm();if(id==='reports'){setDefaultReportDates();renderActiveReport();}}
 
 /* ===== استعادة الصفحة والمسودات غير المحفوظة على الجهاز ===== */
 (function initWarithSessionDrafts(){
@@ -4036,6 +4050,53 @@ function renderFamilyFollowup(){
   box.innerHTML=rows.length?'<div style="overflow-x:auto;border:1px solid #e3ebe7;border-radius:12px;background:#fff"><table style="width:100%;min-width:720px;border-collapse:collapse;font-size:11px"><thead><tr style="background:#edf4f1;color:#174b40">'+shownColumns.map(c=>'<th style="padding:9px;text-align:right;white-space:nowrap">'+escapeHtml(c.label)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+shownColumns.map(c=>'<td style="padding:9px;text-align:right;vertical-align:top;border-top:1px solid #edf1ef;white-space:normal;min-width:90px">'+(c.key==='open'?valueFor(r,c.key):cell(valueFor(r,c.key)))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<div class="empty">لا توجد عوائل مطابقة للفلاتر الحالية</div>';
 }
 
+function familyStatsPercent(count,total){return total?((count/total)*100).toFixed(1).replace(/\.0$/,'')+'%':'0%'}
+function familyStatsNormalize(value){const v=String(value??'').trim();return v?v:'بلا'}
+function familyStatsCard(title,rows,total){
+  const sorted=rows.slice().sort((a,b)=>b.count-a.count||naturalAlphaCompare(a.label,b.label));
+  return '<div class="card" style="padding:12px;margin-bottom:9px"><div style="font-weight:900;font-size:13px;margin-bottom:9px">'+escapeHtml(title)+'</div>'+
+    (sorted.length?sorted.map(x=>'<div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:7px 0;border-top:1px solid #ffffff12;font-size:11px"><span>'+escapeHtml(x.label)+'</span><b style="white-space:nowrap">'+x.count.toLocaleString('ar-IQ')+'</b><span class="badge" style="min-width:54px;text-align:center">'+familyStatsPercent(x.count,total)+'</span></div>').join(''):'<div class="empty">لا توجد بيانات</div>')+'</div>';
+}
+function familyStatsCounts(items,getter){
+  const counts=new Map();items.forEach(f=>{const label=familyStatsNormalize(getter(f));counts.set(label,(counts.get(label)||0)+1)});
+  return [...counts.entries()].map(([label,count])=>({label,count}));
+}
+function familyStatsSalaryValue(value){
+  const raw=String(value??'').trim();if(!raw)return null;
+  const n=Number(raw.replace(/[^0-9.]/g,''));return Number.isFinite(n)?n:null;
+}
+function renderFamilyStatistics(){
+  const all=(Array.isArray(families)?families:[]).filter(f=>!isHiddenRecord(f)),total=all.length;
+  const located=all.filter(f=>String(f.map??'').trim()).length,groups=[];
+  const add=(title,rows)=>groups.push(familyStatsCard(title,rows,total));
+  add('حالة العائلة',familyStatsCounts(all,f=>f.st));
+  add('الحالة الاجتماعية',familyStatsCounts(all,f=>f.social));
+  add('نوع السكن',familyStatsCounts(all,f=>f.h));
+  add('عمل المعيل',familyStatsCounts(all,f=>f.j));
+  add('الموقف من الحقوق',familyStatsCounts(all,f=>f.r));
+  add('هل لديه راتب',familyStatsCounts(all,f=>f.hasSalary));
+  add('الجهة المانحة',familyStatsCounts(all,f=>f.salarySource));
+  add('العنوان',familyStatsCounts(all,f=>f.address));
+  add('المعرف',familyStatsCounts(all,f=>f.i));
+  add('عدد أفراد الأسرة',[
+    {label:'أقل من ٥',count:all.filter(f=>Number(f.m)>0&&Number(f.m)<5).length},
+    {label:'٥–٧',count:all.filter(f=>Number(f.m)>=5&&Number(f.m)<=7).length},
+    {label:'أكثر من ٧',count:all.filter(f=>Number(f.m)>7).length},
+    {label:'بلا',count:all.filter(f=>f.m===null||f.m===undefined||String(f.m).trim()===''||!Number.isFinite(Number(f.m))).length}
+  ]);
+  add('مقدار الراتب',[
+    {label:'أقل من ٣٠١',count:all.filter(f=>{const n=familyStatsSalaryValue(f.s);return n!==null&&n<301}).length},
+    {label:'٣٠١–٦٠٠',count:all.filter(f=>{const n=familyStatsSalaryValue(f.s);return n!==null&&n>=301&&n<=600}).length},
+    {label:'أكثر من ٦٠٠',count:all.filter(f=>{const n=familyStatsSalaryValue(f.s);return n!==null&&n>600}).length},
+    {label:'بلا',count:all.filter(f=>familyStatsSalaryValue(f.s)===null).length}
+  ]);
+  add('توفر الموقع الجغرافي',[{label:'نعم',count:located},{label:'لا',count:total-located}]);
+  const totalEl=document.getElementById('familyStatsTotal'),locatedEl=document.getElementById('familyStatsLocated'),content=document.getElementById('familyStatisticsContent'),updated=document.getElementById('familyStatsUpdated');
+  if(totalEl)totalEl.textContent=total.toLocaleString('ar-IQ');
+  if(locatedEl)locatedEl.textContent=located.toLocaleString('ar-IQ')+' ('+familyStatsPercent(located,total)+')';
+  if(content)content.innerHTML=groups.join('');
+  if(updated)updated.textContent='آخر تحديث: '+new Date().toLocaleString('ar-IQ');
+}
 function renderFamilies(){
   populateFamilyFilterOptions();
   const q=normalizeArabicSearch(document.getElementById('q')?.value||'');
