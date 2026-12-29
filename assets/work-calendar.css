@@ -88,3 +88,68 @@
 #work-calendar{margin-top:-12px}
 #work-calendar .top{margin-top:0;margin-bottom:5px;padding-top:0}
 #work-calendar>.card{padding-top:7px}
+
+
+/* WARITH BLACK THEME — work calendar and hours summary */
+html[data-warith-theme="black"] #work-calendar .wc-panel,
+html[data-warith-theme="black"] #work-calendar .wc-request,
+html[data-warith-theme="black"] #work-calendar .wc-results,
+html[data-warith-theme="black"] #work-calendar .wc-day-card,
+html[data-warith-theme="black"] #work-calendar .wc-option,
+html[data-warith-theme="black"] #work-calendar .wc-hour-detail,
+html[data-warith-theme="black"] #work-calendar .wc-days-summary,
+html[data-warith-theme="black"] #work-calendar .wc-link,
+html[data-warith-theme="black"] #work-calendar .wc-member{
+  background:rgba(17,32,47,.9)!important;
+  color:#f1f5f9!important;
+  border-color:rgba(190,211,228,.3)!important;
+  box-shadow:none!important;
+}
+html[data-warith-theme="black"] #work-calendar :where(.wc-request h3,.wc-hour-task,.wc-hour-total,.wc-days-summary span,.wc-results b,.wc-day-head b,.wc-result-row,.wc-hour-detail b,.wc-member span,.wc-option,.wc-link){
+  color:#edf3f8!important;-webkit-text-fill-color:#edf3f8!important;
+}
+html[data-warith-theme="black"] #work-calendar :where(.wc-muted,.wc-field label,.wc-hours-input label,.wc-hours-note label,.wc-day-foot,.wc-empty){
+  color:#bdcbd7!important;-webkit-text-fill-color:#bdcbd7!important;
+}
+html[data-warith-theme="black"] #work-calendar .wc-tab{
+  background:rgba(35,53,70,.92)!important;color:#eef3f8!important;
+  border-color:#52697b!important;
+}
+html[data-warith-theme="black"] #work-calendar .wc-tab.active{
+  background:rgba(117,27,59,.94)!important;color:#fff!important;
+  border-color:#a44c6b!important;
+}
+html[data-warith-theme="black"] #work-calendar :where(.wc-field input,.wc-field select,.wc-field textarea,.wc-option-row input,.wc-hours-input input,.wc-hours-note input){
+  background:rgba(7,19,31,.9)!important;color:#f4f7fb!important;
+  -webkit-text-fill-color:#f4f7fb!important;border-color:#52697b!important;
+  color-scheme:dark;
+}
+html[data-warith-theme="black"] #work-calendar .wc-btn.secondary{
+  background:rgba(45,67,84,.92)!important;color:#f2f6fa!important;
+  border-color:#52697b!important;
+}
+html[data-warith-theme="black"] #work-calendar .wc-btn.danger{
+  background:rgba(139,48,58,.32)!important;color:#ffc6ca!important;
+  border-color:rgba(224,123,132,.4)!important;
+}
+html[data-warith-theme="black"] #work-calendar .wc-chip{
+  background:rgba(29,116,86,.35)!important;color:#b4f0d6!important;
+}
+html[data-warith-theme="black"] #work-calendar .wc-chip-muted{
+  background:rgba(147,50,60,.32)!important;color:#ffc6ca!important;
+}
+html[data-warith-theme="black"] #work-calendar .wc-option-row{
+  background:rgba(15,29,43,.65)!important;border-color:#52697b!important;
+}
+html[data-warith-theme="black"] #work-calendar .wc-hours-row,
+html[data-warith-theme="black"] #work-calendar .wc-approved-day,
+html[data-warith-theme="black"] #work-calendar .wc-result-row{
+  border-color:rgba(190,211,228,.2)!important;
+}
+html[data-warith-theme="black"] #work-calendar .wc-vote-check,
+html[data-warith-theme="black"] #work-calendar .wc-vote-check input{
+  color:#dce6ee!important;
+}
+html[data-warith-theme="black"] #work-calendar .wc-empty{
+  background:rgba(17,32,47,.78)!important;border:1px solid #405466!important;border-radius:12px;
+}
