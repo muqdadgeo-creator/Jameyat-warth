@@ -1,14 +1,14 @@
 (()=> {
 'use strict';
 const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let rows=[],idx=-1,pos=null,map=null,markers=null,route=null,startPoint=null,selectedFamilyCode=null,addressFilterTerm='',filteredRows=null,searchCenter=null,radiusLayer=null,searchRadiusKm=5;
+let rows=[],idx=-1,pos=null,map=null,markers=null,route=null,startPoint=null,selectedFamilyCode=null,addressFilterTerm='',filteredRows=null,searchCenter=null,radiusLayer=null,searchRadiusKm=5,trackingWatchId=null,lastRouteOrigin=null;
 function normalizeCoordinateText(value){return String(value??'').replace(/[٠-٩]/g,ch=>String(ch.charCodeAt(0)-1632)).replace(/[۰-۹]/g,ch=>String(ch.charCodeAt(0)-1776)).replace(/٫/g,'.').replace(/[،٬]/g,',');}
 function coords(raw){const s=normalizeCoordinateText(String(raw||'').replace(/&amp;/gi,'&').replace(/&#x2C;|&#44;/gi,','));const patterns=[/[?&](?:query|q|ll|center|destination)=(-?\d+(?:\.\d+)?)(?:%2C|,|%252C)(-?\d+(?:\.\d+)?)/i,/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/i,/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/,/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/];for(const re of patterns){const m=s.match(re);if(m){const a=+m[1],b=+m[2];if(Math.abs(a)<=90&&Math.abs(b)<=180)return {lat:a,lon:b};}}return null;}
-function mapLinkCandidates(f){return [f?.map,f?.googleMaps,f?.maps].map(v=>String(v||'').trim()).filter((v,i,a)=>v&&a.indexOf(v)===i);}
-async function resolveMapCoords(raw){const direct=coords(raw);if(direct)return direct;const url=String(raw||'').trim();if(!/^https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps)\//i.test(url))return null;const targets=[url.replace(/^http:\/\//i,'https://'),url.replace(/^https:\/\//i,'http://')];for(const target of targets){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);try{const proxy='https://r.jina.ai/'+target;const response=await fetch(proxy,{signal:controller.signal,headers:{Accept:'text/plain'}});if(!response.ok)continue;const body=await response.text();const found=coords(body);if(found)return found;const links=body.match(/https?:\/\/(?:www\.)?google\.[^\s"'<>]+/gi)||[];for(const link of links){const c=coords(link);if(c)return c;} }catch(e){}finally{clearTimeout(timer);}}return null;}
+function mapLinkCandidates(f){return [f?.map,f?.googleMaps,f?.maps,f?.location,f?.coordinates,f?.gps].map(v=>String(v||'').trim()).filter((v,i,a)=>v&&a.indexOf(v)===i);}
+async function resolveMapCoords(raw){const direct=coords(raw);if(direct)return direct;const url=String(raw||'').trim();if(!/^https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|(?:www\.)?google\.[^/]+\/maps|maps\.google\.[^/]+\/)/i.test(url))return null;const targets=[url.replace(/^http:\/\//i,'https://'),url.replace(/^https:\/\//i,'http://')];for(const target of targets){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);try{const proxy='https://r.jina.ai/'+target;const response=await fetch(proxy,{signal:controller.signal,headers:{Accept:'text/plain'}});if(!response.ok)continue;const body=await response.text();const found=coords(body);if(found)return found;const links=body.match(/https?:\/\/(?:www\.)?google\.[^\s"'<>]+/gi)||[];for(const link of links){const c=coords(link);if(c)return c;} }catch(e){}finally{clearTimeout(timer);}}return null;}
 function familyName(f){return f?.head||f?.n||('العائلة '+f?.c);}
 function loadMap(){if(window.L)return Promise.resolve();if(window.__fdmLoad)return window.__fdmLoad;window.__fdmLoad=new Promise((ok,no)=>{let l=document.createElement('link');l.rel='stylesheet';l.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(l);let s=document.createElement('script');s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';s.onload=ok;s.onerror=no;document.head.appendChild(s);});return window.__fdmLoad;}
-function close(){if(map){map.remove();map=null;}$('fdmOverlay')?.remove();}
+function close(){if(trackingWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(trackingWatchId);trackingWatchId=null;}if(map){map.remove();map=null;}$('fdmOverlay')?.remove();}
 function phoneDigits(v){return String(v||'').replace(/[^\\d+]/g,'');}
 function phoneLinks(v){
  let n=phoneDigits(v).replace(/^\\+/,'');
@@ -80,8 +80,8 @@ async function drawNearestPendingRoute(){
  const candidates=mapRows().filter(r=>r.coords&&!r.visited);
  if(!candidates.length){if(nearestRouteLayer){map.removeLayer(nearestRouteLayer);nearestRouteLayer=null;}nearestRouteTarget=null;return;}
  const nearest=candidates.reduce((best,r)=>!best||dist(origin,r.coords)<dist(origin,best.coords)?r:best,null);
- if(nearestRouteTarget===String(nearest.code)&&nearestRouteLayer)return;
- nearestRouteTarget=String(nearest.code);
+ if(nearestRouteTarget===String(nearest.code)&&nearestRouteLayer&&lastRouteOrigin&&dist(origin,lastRouteOrigin)<40)return;
+ nearestRouteTarget=String(nearest.code);lastRouteOrigin={lat:origin.lat,lon:origin.lon};
  try{
   const u='https://router.project-osrm.org/route/v1/driving/'+origin.lon+','+origin.lat+';'+nearest.coords.lon+','+nearest.coords.lat+'?overview=full&geometries=geojson&steps=false';
   const res=await fetch(u);if(!res.ok)throw Error('route');
@@ -134,27 +134,29 @@ async function routeToFamily(row){
  $('fdmStatus').textContent='جارٍ رسم المسار من نقطة الانطلاق إلى '+familyName(row.family)+'…';
  try{const u='https://router.project-osrm.org/route/v1/driving/'+startPoint.lon+','+startPoint.lat+';'+row.coords.lon+','+row.coords.lat+'?overview=full&geometries=geojson&steps=false';const res=await fetch(u);if(!res.ok)throw Error('route');const d=await res.json();if(d.code!=='Ok'||!d.routes?.[0])throw Error('route');if(route&&map)map.removeLayer(route);route=L.geoJSON(d.routes[0].geometry,{style:{color:'#2563eb',weight:6,opacity:.92}}).addTo(map);map.fitBounds(route.getBounds().pad(.14));$('fdmStatus').textContent='المسافة من نقطة الانطلاق: '+fmt(d.routes[0].distance)+' · '+Math.max(1,Math.round(d.routes[0].duration/60))+' دقيقة تقريباً.';}catch(e){$('fdmStatus').textContent='تعذر رسم المسار حالياً. يمكنك استخدام زر الملاحة الخارجية.';}
 }
-function locate(){
- if(!navigator.geolocation){$('fdmStatus').textContent='المتصفح لا يدعم تحديد الموقع. افتح الموقع من متصفح حديث.';return;}
- if(!map){$('fdmStatus').textContent='الخريطة لم تكتمل بعد؛ حاول مرة أخرى.';return;}
- const button=$('fdmLocate');if(button){button.disabled=true;button.setAttribute('aria-busy','true');}
- $('fdmStatus').textContent='جارٍ تحديد موقعك الحالي… وافق على طلب إذن الموقع إذا ظهر.';
- navigator.geolocation.getCurrentPosition(p=>{
-  pos={lat:p.coords.latitude,lon:p.coords.longitude};
-  if(window.__fdmUserMarker)map.removeLayer(window.__fdmUserMarker);
-  window.__fdmUserMarker=L.circleMarker([pos.lat,pos.lon],{radius:10,color:'#fff',weight:3,fillColor:'#2563eb',fillOpacity:1}).addTo(map).bindPopup('📍 موقعك الحالي');
-  map.setView([pos.lat,pos.lon],16,{animate:true});
-  setTimeout(()=>{map.invalidateSize();window.__fdmUserMarker?.openPopup();},150);
-  $('fdmStatus').textContent='تم تحديد موقعك الحالي؛ سيُستخدم لحساب مسار أقرب عائلة غير مستلمة ما لم تختر نقطة انطلاق بالبحث.';
-  if(button){button.disabled=false;button.removeAttribute('aria-busy');}
- },e=>{
-  const msg=e.code===1?'لم يُسمح بالوصول إلى الموقع. فعّل إذن الموقع للمتصفح ولموقع fazahraa.org ثم أعد المحاولة.':e.code===2?'تعذر تحديد موقع الجهاز. فعّل GPS وتحقق من إعدادات الموقع.':'انتهت مهلة تحديد الموقع. تأكد من تشغيل GPS ثم حاول مرة أخرى.';
-  $('fdmStatus').textContent=msg;
-  if(button){button.disabled=false;button.removeAttribute('aria-busy');}
- },{enableHighAccuracy:true,timeout:30000,maximumAge:0});
+function updateTrackedPosition(p){
+ pos={lat:p.coords.latitude,lon:p.coords.longitude};startPoint={...pos};
+ if(window.__fdmUserMarker&&map)map.removeLayer(window.__fdmUserMarker);
+ if(map){window.__fdmUserMarker=L.circleMarker([pos.lat,pos.lon],{radius:10,color:'#fff',weight:3,fillColor:'#2563eb',fillOpacity:1}).addTo(map).bindPopup('📍 موقعك الحالي');map.panTo([pos.lat,pos.lon],{animate:true,duration:.5});}
+ drawNearestPendingRoute();
+ const accuracy=Number.isFinite(p.coords.accuracy)?' · دقة GPS نحو '+Math.round(p.coords.accuracy)+' م':'';
+ $('fdmStatus').textContent='تتبّع المسار نشط؛ يجري تحديث موقعك والمسار إلى أقرب عائلة غير مستلمة.'+accuracy;
 }
-async function openMap(){let detail=$('programDetailOverlay');if(!detail)return;idx=+detail.dataset.programIndex;let p=programs[idx];if(!p)return;let sel=normalizeProgramFamilies(p),vis=Array.isArray(p.fieldVisits)?p.fieldVisits:[];rows=sel.map(v=>{let f=families.find(z=>+z.c===+v.familyCode),links=mapLinkCandidates(f),direct=links.map(coords).find(Boolean)||null;return f?{code:+v.familyCode,family:f,coords:direct,mapLinks:links,visited:vis.some(x=>+x.familyCode===+v.familyCode),distanceText:''}:null;}).filter(Boolean);const unresolved=rows.filter(r=>!r.coords&&r.mapLinks?.length);if(unresolved.length){await Promise.all(unresolved.map(async r=>{for(const link of r.mapLinks){r.coords=await resolveMapCoords(link);if(r.coords)break;}}));}
- startPoint=null;chosenPlace=null;selectedFamilyCode=null;filteredRows=null;searchCenter=null;addressFilterTerm='';radiusLayer=null;searchRadiusKm=5;let o=document.createElement('div');o.id='fdmOverlay';o.className='fdm-overlay';o.innerHTML='<section class="fdm-shell" dir="rtl"><button id="fdmClose" class="fdm-close-icon" type="button" title="إغلاق الخريطة" aria-label="إغلاق الخريطة">×</button><div class="fdm-search-panel"><div class="fdm-search-line"><input id="fdmAddressSearch" type="search" placeholder="نقطة الانطلاق" autocomplete="off"><button class="fdm-icon-btn primary" id="fdmSearchBtn" type="button" title="بحث" aria-label="بحث">⌕</button><button class="fdm-icon-btn" id="fdmLocate" type="button" title="موقعي الحالي" aria-label="موقعي الحالي">📍</button><button class="fdm-icon-btn" id="fdmRefresh" type="button" title="تحديث أولوية العوائل" aria-label="تحديث أولوية العوائل">↻</button></div><div id="fdmSearchResults"></div><div id="fdmSelectedPlace"></div></div><div class="fdm-toolbar fdm-quiet-status" aria-live="polite"><span id="fdmStatus"></span></div><div id="fdmRouteChoices"></div><div id="fdmStats" class="fdm-stats-hidden"></div><div class="fdm-layout"><div id="fdmMap"><div id="fdmMapSummary" class="fdm-map-summary" aria-live="polite"></div><div class="fdm-map-legend"><span>🟢 تمت الزيارة</span><span>🔴 لم تتم الزيارة</span><span>🔵 موقعك</span></div></div><aside><b>أولوية الزيارة</b><div id="fdmList"></div></aside></div></section>';document.body.appendChild(o);$('fdmClose').onclick=close;$('fdmLocate').onclick=locate;$('fdmRefresh').onclick=rank;$('fdmSearchBtn').onclick=searchAddress;$('fdmAddressSearch').addEventListener('keydown',e=>{if(e.key==='Enter')searchAddress();});$('fdmAddressSearch').addEventListener('input',()=>{clearTimeout(window.__fdmSearchTimer);if(!$('fdmAddressSearch').value.trim()){clearAreaSearch();return;}window.__fdmSearchTimer=setTimeout(()=>{if($('fdmAddressSearch').value.trim().length>=3)searchAddress();},700);});o.onclick=e=>{if(e.target===o)close();};render();
+function toggleTracking(){
+ if(!navigator.geolocation){$('fdmStatus').textContent='المتصفح لا يدعم تحديد الموقع.';return;}
+ if(!map){$('fdmStatus').textContent='الخريطة لم تكتمل بعد؛ حاول مرة أخرى.';return;}
+ const button=$('fdmTrack');
+ if(trackingWatchId!==null){navigator.geolocation.clearWatch(trackingWatchId);trackingWatchId=null;button.textContent='📍 تتبّع المسار';button.title='بدء تتبّع المسار';$('fdmStatus').textContent='تم إيقاف تتبّع الموقع.';return;}
+ button.disabled=true;button.setAttribute('aria-busy','true');$('fdmStatus').textContent='جارٍ تشغيل تتبّع GPS… وافق على إذن الموقع إذا ظهر.';
+ trackingWatchId=navigator.geolocation.watchPosition(p=>{updateTrackedPosition(p);button.disabled=false;button.removeAttribute('aria-busy');button.textContent='⏹ إيقاف التتبع';button.title='إيقاف تتبّع المسار';},e=>{
+  const msg=e.code===1?'لم يُسمح بالوصول إلى الموقع. فعّل إذن الموقع للمتصفح ولموقع fazahraa.org.':e.code===2?'تعذر تحديد موقع الجهاز. فعّل GPS وتحقق من إعدادات الموقع.':'انتهت مهلة تحديد الموقع. تأكد من تشغيل GPS.';
+  $('fdmStatus').textContent=msg;button.disabled=false;button.removeAttribute('aria-busy');
+  if(trackingWatchId!==null){navigator.geolocation.clearWatch(trackingWatchId);trackingWatchId=null;button.textContent='📍 تتبّع المسار';}
+ },{enableHighAccuracy:true,timeout:30000,maximumAge:3000});
+ button.textContent='⏹ إيقاف التتبع';
+}
+async function openMap(){let detail=$('programDetailOverlay');if(!detail)return;idx=+detail.dataset.programIndex;let p=programs[idx];if(!p)return;let sel=normalizeProgramFamilies(p),vis=Array.isArray(p.fieldVisits)?p.fieldVisits:[];rows=sel.map(v=>{let f=families.find(z=>+z.c===+v.familyCode),links=mapLinkCandidates(f),direct=links.map(coords).find(Boolean)||null;return f?{code:+v.familyCode,family:f,coords:direct,mapLinks:links,visited:!!v.received||vis.some(x=>+x.familyCode===+v.familyCode),distanceText:''}:null;}).filter(Boolean);const unresolved=rows.filter(r=>!r.coords&&r.mapLinks?.length);if(unresolved.length){await Promise.all(unresolved.map(async r=>{for(const link of r.mapLinks){r.coords=await resolveMapCoords(link);if(r.coords)break;}}));}
+ startPoint=null;chosenPlace=null;selectedFamilyCode=null;filteredRows=null;searchCenter=null;addressFilterTerm='';radiusLayer=null;searchRadiusKm=5;let o=document.createElement('div');o.id='fdmOverlay';o.className='fdm-overlay';o.innerHTML='<section class="fdm-shell" dir="rtl"><button id="fdmClose" class="fdm-close-icon" type="button" title="إغلاق الخريطة" aria-label="إغلاق الخريطة">×</button><div class="fdm-search-panel"><div class="fdm-search-line"><input id="fdmAddressSearch" type="search" placeholder="نقطة الانطلاق" autocomplete="off"><button class="fdm-icon-btn primary" id="fdmSearchBtn" type="button" title="بحث" aria-label="بحث">⌕</button><button class="fdm-icon-btn" id="fdmTrack" type="button" title="بدء تتبّع المسار" aria-label="تتبّع المسار">📍</button></div><div id="fdmSearchResults"></div><div id="fdmSelectedPlace"></div></div><div class="fdm-toolbar fdm-quiet-status" aria-live="polite"><span id="fdmStatus"></span></div><div id="fdmRouteChoices"></div><div id="fdmStats" class="fdm-stats-hidden"></div><div class="fdm-layout"><div id="fdmMap"><div id="fdmMapSummary" class="fdm-map-summary" aria-live="polite"></div><div class="fdm-map-legend"><span>🟢 تمت الزيارة</span><span>🔴 لم تتم الزيارة</span><span>🔵 موقعك</span></div></div><aside><b>أولوية الزيارة</b><div id="fdmList"></div></aside></div></section>';document.body.appendChild(o);$('fdmClose').onclick=close;$('fdmTrack').onclick=toggleTracking;$('fdmSearchBtn').onclick=searchAddress;$('fdmAddressSearch').addEventListener('keydown',e=>{if(e.key==='Enter')searchAddress();});$('fdmAddressSearch').addEventListener('input',()=>{clearTimeout(window.__fdmSearchTimer);if(!$('fdmAddressSearch').value.trim()){clearAreaSearch();return;}window.__fdmSearchTimer=setTimeout(()=>{if($('fdmAddressSearch').value.trim().length>=3)searchAddress();},700);});o.onclick=e=>{if(e.target===o)close();};render();
  try{await loadMap();map=L.map('fdmMap').setView([30.5085,47.7804],11);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);markers=L.featureGroup().addTo(map);drawMarkers();let located=rows.filter(r=>r.coords);if(located.length)map.fitBounds(markers.getBounds().pad(.15));drawNearestPendingRoute();setTimeout(()=>map.invalidateSize(),200);}catch(e){$('fdmStatus').textContent='تعذر تحميل الخريطة. تحقق من الاتصال بالإنترنت.';}
 }
 
