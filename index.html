@@ -9,7 +9,7 @@
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#0b121b" name="theme-color"/>
 <title>جمعية السيدة فاطمة عليها السلام الخيرية</title>
-<script>(()=>{try{const v='fatima-v-20261230-family-program-name-filter-v2';if(localStorage.getItem('warith_app_cache_version')!==v){localStorage.setItem('warith_app_cache_version',v);if('caches'in window)caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))));}}catch(e){}})();</script>
+<script>(()=>{try{const v='fatima-v-20270101-family-locations-v1';if(localStorage.getItem('warith_app_cache_version')!==v){localStorage.setItem('warith_app_cache_version',v);if('caches'in window)caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))));}}catch(e){}})();</script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;background:#f3f6f5;color:#193a33;font-family:Tahoma,Arial,sans-serif}
 body{min-height:100vh}.app{max-width:520px;min-height:100vh;margin:auto;background:#f3f6f5}
@@ -3918,7 +3918,6 @@ function doExportPrint(){
 #files-center .search{position:relative;z-index:3}
 @media(min-width:700px){#files-center .files-stats{grid-template-columns:repeat(6,minmax(0,1fr))}}
 </style>
-<script src="assets/field-distribution-map.js?v=27"><\/script>
 </body>
 
 
@@ -6733,7 +6732,7 @@ function openProgramDetail(i){
     <div class="card"><div class="sub">${escapeHtml(x.status)} · ${escapeHtml(x.date)}</div><div class="sub" style="margin-top:5px">${escapeHtml(x.details||'بدون وصف')}</div></div>
     <div class="card" style="padding:0;overflow:auto">
       <div style="padding:12px 12px 4px;font-weight:900">العوائل المشمولة بالبرنامج</div>
-      <div class="sub" style="padding:0 12px 10px">هذه القائمة تعرض العوائل التي تم اختيارها للبرنامج فقط.</div><div style="padding:0 12px 10px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:9px"><label style="display:flex;align-items:center;gap:5px;white-space:nowrap"><input id="programShareAll" type="checkbox" onchange="toggleProgramShareAll(this.checked)"> تحديد الكل</label><b id="programShareCount" style="white-space:nowrap">0 عائلة محددة</b></div><div class="program-share-actions" style="display:flex;flex-wrap:nowrap;align-items:stretch;gap:6px;width:100%"><button class="action" style="flex:1 1 0;min-width:0;padding:9px 4px;white-space:nowrap;font-size:clamp(10px,2.8vw,14px)" type="button" onclick="copySelectedProgramFamilies()">نسخ كجدول</button><button class="action" style="flex:1 1 0;min-width:0;padding:9px 4px;white-space:nowrap;font-size:clamp(10px,2.8vw,14px)" type="button" onclick="shareSelectedProgramFamilies()">واتساب</button><button class="action" style="flex:1 1 0;min-width:0;padding:9px 4px;white-space:nowrap;font-size:clamp(10px,2.8vw,14px)" type="button" onclick="printSelectedProgramFamilies()">طباعة / PDF</button><button id="fdmOpenButton" class="action primary" style="flex:1 1 0;min-width:0;padding:9px 4px;white-space:nowrap;font-size:clamp(10px,2.8vw,14px)" type="button" onclick="window.openFieldMapForProgram?.()">🗺️ الخريطة الميدانية</button></div></div>
+      <div class="sub" style="padding:0 12px 10px">هذه القائمة تعرض العوائل التي تم اختيارها للبرنامج فقط.</div><div style="padding:0 12px 10px"><div style="display:flex;align-items:center;gap:10px;margin-bottom:9px"><label style="display:flex;align-items:center;gap:5px;white-space:nowrap"><input id="programShareAll" type="checkbox" onchange="toggleProgramShareAll(this.checked)"> تحديد الكل</label><b id="programShareCount" style="white-space:nowrap">0 عائلة محددة</b></div><div class="program-share-actions" style="display:flex;flex-wrap:nowrap;align-items:stretch;gap:6px;width:100%"><button class="action" style="flex:1 1 0;min-width:0;padding:9px 4px;white-space:nowrap;font-size:clamp(10px,2.8vw,14px)" type="button" onclick="copySelectedProgramFamilies()">نسخ كجدول</button><button class="action" style="flex:1 1 0;min-width:0;padding:9px 4px;white-space:nowrap;font-size:clamp(10px,2.8vw,14px)" type="button" onclick="shareSelectedProgramFamilies()">واتساب</button><button class="action" style="flex:1 1 0;min-width:0;padding:9px 4px;white-space:nowrap;font-size:clamp(10px,2.8vw,14px)" type="button" onclick="printSelectedProgramFamilies()">طباعة / PDF</button><button id="fdmOpenButton" class="action primary" style="flex:1 1 0;min-width:0;padding:9px 4px;white-space:nowrap;font-size:clamp(10px,2.8vw,14px)" type="button">🗺️ الخريطة الميدانية</button></div></div>
       <table style="width:100%;border-collapse:collapse;min-width:760px;background:#fff">
         <thead><tr style="background:#f0f5f3">
           <th style="padding:10px;text-align:center">تحديد</th><th style="padding:10px;text-align:center">ت</th>
@@ -7648,7 +7647,7 @@ try{renderHomeDashboard();}catch(e){console.error('تعذر عرض لوحة ال
 
 
 <script defer src="/assets/work-calendar.js?v=20261205-6"></script>
-<script defer src="/assets/field-distribution-map.js?v=27"></script>
+<script defer src="/assets/field-distribution-map.js?v=28"></script>
 </body>
 <script>
 /* استرجاع حالتي المساعدات المحذوفتين */
