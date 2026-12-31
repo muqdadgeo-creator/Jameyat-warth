@@ -32,7 +32,11 @@ function normAddress(v){return String(v||'').toLowerCase().replace(/[\u064B-\u06
 function mapRows(){return filteredRows||rows;}
 function visibleRows(){const base=mapRows();if(selectedFamilyCode!==null)return base.filter(r=>String(r.code)===String(selectedFamilyCode));return base;}
 function clearAreaSearch(){selectedFamilyCode=null;addressFilterTerm='';filteredRows=null;searchCenter=null;startPoint=null;if(radiusLayer&&map){map.removeLayer(radiusLayer);radiusLayer=null;}if(route&&map){map.removeLayer(route);route=null;}if($('fdmAddressSearch'))$('fdmAddressSearch').value='';$('fdmSearchResults').innerHTML='';$('fdmSelectedPlace').innerHTML='';$('fdmStatus').textContent='';render();if(map){const located=rows.filter(r=>r.coords);if(located.length)map.fitBounds(L.featureGroup(located.map(r=>L.marker([r.coords.lat,r.coords.lon]))).getBounds().pad(.15));}}
-function stats(){let v=rows.filter(x=>x.visited).length,l=rows.filter(x=>x.coords).length;$('fdmStats').textContent=rows.length+' عائلة · '+l+' مواقع · '+v+' تمت زيارتها · '+(rows.length-v)+' متبقية';}
+function stats(){
+ const scope=mapRows(),visited=scope.filter(x=>x.visited).length,unvisited=scope.length-visited,missing=scope.filter(x=>!x.coords).length;
+ $('fdmStats').textContent=scope.length+' عائلة · '+visited+' مستلم · '+unvisited+' غير مستلم · '+missing+' بدون موقع';
+ const el=$('fdmMapSummary');if(el)el.innerHTML='<b>'+scope.length+' عائلة</b><span>🟢 مستلم '+visited+'</span><span>🔴 غير مستلم '+unvisited+'</span><span>🟡 بدون موقع '+missing+'</span>';
+}
 function render(){
  const displayRows=visibleRows();
  $('fdmList').innerHTML=(filteredRows?'<div class="fdm-filter-banner"><span>نطاق البحث: '+displayRows.length+' عائلة / '+displayRows.filter(r=>!r.visited).length+' غير مستلم / '+displayRows.filter(r=>!r.coords).length+' بدون موقع</span><label for="fdmRadiusInput">نصف القطر <input id="fdmRadiusInput" type="number" min="1" max="50" step="1" value="'+searchRadiusKm+'"> كم</label></div>':'')+displayRows.map(r=>{const i=rows.indexOf(r);
@@ -53,7 +57,7 @@ function render(){
  $('fdmList').querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>routeToFamily(rows[+b.dataset.route]));
  $('fdmList').querySelectorAll('[data-location]').forEach(b=>b.onclick=()=>showLocation(rows[+b.dataset.location]));
  $('fdmList').querySelectorAll('[data-visit]').forEach(b=>b.onclick=()=>visit(+b.dataset.visit));
- stats();drawMarkers();
+ stats();drawMarkers();drawNearestPendingRoute();
 }
 function selectFamilyFromMarker(row){
  const code=String(row.code);
@@ -68,6 +72,26 @@ function selectFamilyFromMarker(row){
  const card=$('fdmList')?.querySelector('.fdm-row');
  card?.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
+let nearestRouteLayer=null,nearestRouteTarget=null;
+async function drawNearestPendingRoute(){
+ if(!map)return;
+ const origin=startPoint||pos;
+ if(!origin){if(nearestRouteLayer){map.removeLayer(nearestRouteLayer);nearestRouteLayer=null;}nearestRouteTarget=null;return;}
+ const candidates=mapRows().filter(r=>r.coords&&!r.visited);
+ if(!candidates.length){if(nearestRouteLayer){map.removeLayer(nearestRouteLayer);nearestRouteLayer=null;}nearestRouteTarget=null;return;}
+ const nearest=candidates.reduce((best,r)=>!best||dist(origin,r.coords)<dist(origin,best.coords)?r:best,null);
+ if(nearestRouteTarget===String(nearest.code)&&nearestRouteLayer)return;
+ nearestRouteTarget=String(nearest.code);
+ try{
+  const u='https://router.project-osrm.org/route/v1/driving/'+origin.lon+','+origin.lat+';'+nearest.coords.lon+','+nearest.coords.lat+'?overview=full&geometries=geojson&steps=false';
+  const res=await fetch(u);if(!res.ok)throw Error('route');
+  const d=await res.json();if(d.code!=='Ok'||!d.routes?.[0])throw Error('route');
+  if(nearestRouteLayer&&map)map.removeLayer(nearestRouteLayer);
+  nearestRouteLayer=L.geoJSON(d.routes[0].geometry,{style:{color:'#dc2626',weight:6,opacity:.95,dashArray:'10 6'}}).addTo(map);
+  nearestRouteLayer.bindPopup('أقرب عائلة غير مستلمة: '+esc(familyName(nearest.family))+' · '+fmt(d.routes[0].distance));
+  $('fdmStatus').textContent='مسار أقرب عائلة غير مستلمة: '+familyName(nearest.family)+' · '+fmt(d.routes[0].distance)+' · '+Math.max(1,Math.round(d.routes[0].duration/60))+' دقيقة تقريباً.';
+ }catch(e){nearestRouteTarget=null;$('fdmStatus').textContent='تعذر رسم مسار أقرب عائلة حالياً؛ بقيت مواقع العوائل ظاهرة.';}
+}
 function drawMarkers(){
  if(!map||!markers)return;
  markers.clearLayers();
@@ -78,7 +102,7 @@ function drawMarkers(){
   marker.on('click',()=>selectFamilyFromMarker(r));
  });
 }
-async function visit(i){let r=rows[i],p=programs[idx],old=Array.isArray(p.fieldVisits)?p.fieldVisits.slice():[],key=String(r.code),has=old.some(v=>String(v.familyCode)===key);p.fieldVisits=has?old.filter(v=>String(v.familyCode)!==key):old.concat([{familyCode:+r.code,visitedAt:new Date().toISOString()}]);r.visited=!has;render();$('fdmStatus').textContent='جارٍ حفظ حالة الزيارة…';try{if(typeof persistProgramRecipientsToCloud!=='function'||!await persistProgramRecipientsToCloud(idx))throw Error('save');$('fdmStatus').textContent='تم حفظ حالة الزيارة سحابياً ✓';}catch(e){p.fieldVisits=old;r.visited=has;render();$('fdmStatus').textContent='تعذر الحفظ السحابي؛ لم نعتمد التغيير.';alert('تعذر حفظ الزيارة. تحقق من الاتصال وحاول مجدداً.');}}
+async function visit(i){let r=rows[i],p=programs[idx],old=Array.isArray(p.fieldVisits)?p.fieldVisits.slice():[],key=String(r.code),has=old.some(v=>String(v.familyCode)===key);p.fieldVisits=has?old.filter(v=>String(v.familyCode)!==key):old.concat([{familyCode:+r.code,visitedAt:new Date().toISOString()}]);r.visited=!has;nearestRouteTarget=null;render();drawNearestPendingRoute();$('fdmStatus').textContent='جارٍ حفظ حالة الزيارة…';try{if(typeof persistProgramRecipientsToCloud!=='function'||!await persistProgramRecipientsToCloud(idx))throw Error('save');$('fdmStatus').textContent='تم حفظ حالة الزيارة سحابياً ✓';}catch(e){p.fieldVisits=old;r.visited=has;nearestRouteTarget=null;render();drawNearestPendingRoute();$('fdmStatus').textContent='تعذر الحفظ السحابي؛ لم نعتمد التغيير.';alert('تعذر حفظ الزيارة. تحقق من الاتصال وحاول مجدداً.');}}
 function dist(a,b){let R=6371000,rad=x=>x*Math.PI/180,d1=rad(b.lat-a.lat),d2=rad(b.lon-a.lon),z=Math.sin(d1/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(d2/2)**2;return 2*R*Math.asin(Math.sqrt(z));}
 function fmt(n){return n<1000?Math.round(n)+' م':(n/1000).toFixed(1)+' كم';}
 async function rank(){
@@ -121,7 +145,7 @@ function locate(){
   window.__fdmUserMarker=L.circleMarker([pos.lat,pos.lon],{radius:10,color:'#fff',weight:3,fillColor:'#2563eb',fillOpacity:1}).addTo(map).bindPopup('📍 موقعك الحالي');
   map.setView([pos.lat,pos.lon],16,{animate:true});
   setTimeout(()=>{map.invalidateSize();window.__fdmUserMarker?.openPopup();},150);
-  $('fdmStatus').textContent='تم تحديد موقعك الحالي والانتقال إليه على الخريطة. هذا الموقع لا يغيّر نقطة الانطلاق ولا ترتيب العوائل.';
+  $('fdmStatus').textContent='تم تحديد موقعك الحالي؛ سيُستخدم لحساب مسار أقرب عائلة غير مستلمة ما لم تختر نقطة انطلاق بالبحث.';
   if(button){button.disabled=false;button.removeAttribute('aria-busy');}
  },e=>{
   const msg=e.code===1?'لم يُسمح بالوصول إلى الموقع. فعّل إذن الموقع للمتصفح ولموقع fazahraa.org ثم أعد المحاولة.':e.code===2?'تعذر تحديد موقع الجهاز. فعّل GPS وتحقق من إعدادات الموقع.':'انتهت مهلة تحديد الموقع. تأكد من تشغيل GPS ثم حاول مرة أخرى.';
@@ -130,8 +154,8 @@ function locate(){
  },{enableHighAccuracy:true,timeout:30000,maximumAge:0});
 }
 async function openMap(){let detail=$('programDetailOverlay');if(!detail)return;idx=+detail.dataset.programIndex;let p=programs[idx];if(!p)return;let sel=normalizeProgramFamilies(p),vis=Array.isArray(p.fieldVisits)?p.fieldVisits:[];rows=sel.map(v=>{let f=families.find(z=>+z.c===+v.familyCode),links=mapLinkCandidates(f),direct=links.map(coords).find(Boolean)||null;return f?{code:+v.familyCode,family:f,coords:direct,mapLinks:links,visited:vis.some(x=>+x.familyCode===+v.familyCode),distanceText:''}:null;}).filter(Boolean);const unresolved=rows.filter(r=>!r.coords&&r.mapLinks?.length);if(unresolved.length){await Promise.all(unresolved.map(async r=>{for(const link of r.mapLinks){r.coords=await resolveMapCoords(link);if(r.coords)break;}}));}
- startPoint=null;chosenPlace=null;selectedFamilyCode=null;filteredRows=null;searchCenter=null;addressFilterTerm='';radiusLayer=null;searchRadiusKm=5;let o=document.createElement('div');o.id='fdmOverlay';o.className='fdm-overlay';o.innerHTML='<section class="fdm-shell" dir="rtl"><button id="fdmClose" class="fdm-close-icon" type="button" title="إغلاق الخريطة" aria-label="إغلاق الخريطة">×</button><div class="fdm-search-panel"><div class="fdm-search-line"><input id="fdmAddressSearch" type="search" placeholder="نقطة الانطلاق" autocomplete="off"><button class="fdm-icon-btn primary" id="fdmSearchBtn" type="button" title="بحث" aria-label="بحث">⌕</button><button class="fdm-icon-btn" id="fdmLocate" type="button" title="موقعي الحالي" aria-label="موقعي الحالي">📍</button><button class="fdm-icon-btn" id="fdmRefresh" type="button" title="تحديث أولوية العوائل" aria-label="تحديث أولوية العوائل">↻</button></div><div id="fdmSearchResults"></div><div id="fdmSelectedPlace"></div></div><div class="fdm-toolbar fdm-quiet-status" aria-live="polite"><span id="fdmStatus"></span></div><div id="fdmRouteChoices"></div><div id="fdmStats"></div><div class="fdm-layout"><div id="fdmMap"></div><aside><b>أولوية الزيارة</b><div id="fdmList"></div></aside></div><footer>🟢 تمت الزيارة　 🔴 لم تتم الزيارة　 🟡 موقع غير محدد</footer></section>';document.body.appendChild(o);$('fdmClose').onclick=close;$('fdmLocate').onclick=locate;$('fdmRefresh').onclick=rank;$('fdmSearchBtn').onclick=searchAddress;$('fdmAddressSearch').addEventListener('keydown',e=>{if(e.key==='Enter')searchAddress();});$('fdmAddressSearch').addEventListener('input',()=>{clearTimeout(window.__fdmSearchTimer);if(!$('fdmAddressSearch').value.trim()){clearAreaSearch();return;}window.__fdmSearchTimer=setTimeout(()=>{if($('fdmAddressSearch').value.trim().length>=3)searchAddress();},700);});o.onclick=e=>{if(e.target===o)close();};render();
- try{await loadMap();map=L.map('fdmMap').setView([30.5085,47.7804],11);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);markers=L.featureGroup().addTo(map);drawMarkers();let located=rows.filter(r=>r.coords);if(located.length)map.fitBounds(markers.getBounds().pad(.15));setTimeout(()=>map.invalidateSize(),200);}catch(e){$('fdmStatus').textContent='تعذر تحميل الخريطة. تحقق من الاتصال بالإنترنت.';}
+ startPoint=null;chosenPlace=null;selectedFamilyCode=null;filteredRows=null;searchCenter=null;addressFilterTerm='';radiusLayer=null;searchRadiusKm=5;let o=document.createElement('div');o.id='fdmOverlay';o.className='fdm-overlay';o.innerHTML='<section class="fdm-shell" dir="rtl"><button id="fdmClose" class="fdm-close-icon" type="button" title="إغلاق الخريطة" aria-label="إغلاق الخريطة">×</button><div class="fdm-search-panel"><div class="fdm-search-line"><input id="fdmAddressSearch" type="search" placeholder="نقطة الانطلاق" autocomplete="off"><button class="fdm-icon-btn primary" id="fdmSearchBtn" type="button" title="بحث" aria-label="بحث">⌕</button><button class="fdm-icon-btn" id="fdmLocate" type="button" title="موقعي الحالي" aria-label="موقعي الحالي">📍</button><button class="fdm-icon-btn" id="fdmRefresh" type="button" title="تحديث أولوية العوائل" aria-label="تحديث أولوية العوائل">↻</button></div><div id="fdmSearchResults"></div><div id="fdmSelectedPlace"></div></div><div class="fdm-toolbar fdm-quiet-status" aria-live="polite"><span id="fdmStatus"></span></div><div id="fdmRouteChoices"></div><div id="fdmStats" class="fdm-stats-hidden"></div><div class="fdm-layout"><div id="fdmMap"><div id="fdmMapSummary" class="fdm-map-summary" aria-live="polite"></div><div class="fdm-map-legend"><span>🟢 تمت الزيارة</span><span>🔴 لم تتم الزيارة</span><span>🟡 بدون موقع</span><span>🔵 موقعك</span></div></div><aside><b>أولوية الزيارة</b><div id="fdmList"></div></aside></div></section>';document.body.appendChild(o);$('fdmClose').onclick=close;$('fdmLocate').onclick=locate;$('fdmRefresh').onclick=rank;$('fdmSearchBtn').onclick=searchAddress;$('fdmAddressSearch').addEventListener('keydown',e=>{if(e.key==='Enter')searchAddress();});$('fdmAddressSearch').addEventListener('input',()=>{clearTimeout(window.__fdmSearchTimer);if(!$('fdmAddressSearch').value.trim()){clearAreaSearch();return;}window.__fdmSearchTimer=setTimeout(()=>{if($('fdmAddressSearch').value.trim().length>=3)searchAddress();},700);});o.onclick=e=>{if(e.target===o)close();};render();
+ try{await loadMap();map=L.map('fdmMap').setView([30.5085,47.7804],11);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);markers=L.featureGroup().addTo(map);drawMarkers();let located=rows.filter(r=>r.coords);if(located.length)map.fitBounds(markers.getBounds().pad(.15));drawNearestPendingRoute();setTimeout(()=>map.invalidateSize(),200);}catch(e){$('fdmStatus').textContent='تعذر تحميل الخريطة. تحقق من الاتصال بالإنترنت.';}
 }
 
 let chosenPlace=null, chosenStreet=null, routeOptions=[], selectedRoute=0, routeExtraLayers=[], streetLayer=null;
@@ -191,7 +215,7 @@ function applyRadiusFilter(){
 async function selectAddress(item){
  chosenPlace={lat:+item.lat,lon:+item.lon,name:item.name||item.display_name.split(',')[0],display_name:item.display_name,osm_type:item.osm_type,osm_id:item.osm_id,class:item.class,type:item.type,boundingbox:item.boundingbox};
  searchCenter={lat:chosenPlace.lat,lon:chosenPlace.lon,name:chosenPlace.name,display:chosenPlace.display_name};
- startPoint={...searchCenter};
+ startPoint={...searchCenter};nearestRouteTarget=null;
  addressFilterTerm=normAddress($('fdmAddressSearch')?.value||'');
  applyRadiusFilter();
  $('fdmSearchResults').innerHTML='';
@@ -199,7 +223,7 @@ async function selectAddress(item){
  if(radiusLayer&&map)map.removeLayer(radiusLayer);
  if(map){radiusLayer=L.circle([searchCenter.lat,searchCenter.lon],{radius:searchRadiusKm*1000,color:'#d4a63a',weight:2,fillColor:'#d4a63a',fillOpacity:.08,dashArray:'7 6'}).addTo(map);map.fitBounds(radiusLayer.getBounds());}
  $('fdmStatus').textContent='نتائج ضمن دائرة 5 كم من '+searchCenter.name+'. العوائل غير المزارة أولاً؛ والعوائل بلا إحداثيات تظهر إذا كان عنوانها المسجل يطابق البحث.';
- render();
+ render();drawNearestPendingRoute();
  const first=$('fdmList')?.querySelector('.fdm-row');first?.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 async function getStreetGeometry(place){
