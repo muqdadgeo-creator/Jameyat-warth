@@ -54,6 +54,7 @@ async function resolveMapCoords(raw){
  }catch(e){}
  return null;
 }
+window.warithResolveFamilyMapCoords=resolveMapCoords;
 function familyName(f){return f?.head||f?.n||('العائلة '+f?.c);}
 function loadMap(){if(window.L)return Promise.resolve();if(window.__fdmLoad)return window.__fdmLoad;window.__fdmLoad=new Promise((ok,no)=>{let l=document.createElement('link');l.rel='stylesheet';l.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(l);let s=document.createElement('script');s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';s.onload=ok;s.onerror=no;document.head.appendChild(s);});return window.__fdmLoad;}
 function close(){if(trackingWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(trackingWatchId);trackingWatchId=null;}if(map){map.remove();map=null;}$('fdmOverlay')?.remove();}
