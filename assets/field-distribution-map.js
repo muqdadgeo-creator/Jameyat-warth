@@ -344,6 +344,7 @@ async function buildSmartRoute(){
 }
 
 function inject(){const d=$('programDetailOverlay');if(!d)return;let b=d.querySelector('#fdmOpenButton');if(!b){const target=d.querySelector('.program-share-actions')||$('programShareCount')?.parentElement||d.querySelector('.card');if(!target)return;b=document.createElement('button');b.id='fdmOpenButton';b.type='button';b.className='action primary';b.textContent='🗺️ عرض الخريطة';b.title='فتح الخريطة الميدانية لعوائل البرنامج';b.style.cssText='flex:1 1 0;min-width:0;padding:9px 4px;white-space:nowrap;font-size:clamp(10px,2.8vw,14px)';target.appendChild(b);}if(b.dataset.fdmBound!=='1'){b.dataset.fdmBound='1';b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openMap().catch(err=>{console.error('FDM openMap failed:',err);alert('تعذر فتح الخريطة. تحقق من تحميل بيانات البرنامج ثم حاول مجدداً.');});});}}
+window.openFieldMapForProgram=()=>{try{return openMap();}catch(err){console.error('Field map launch failed:',err);alert('تعذر تشغيل الخريطة الميدانية: '+(err?.message||err));}};
 function start(){new MutationObserver(inject).observe(document.body,{childList:true,subtree:true});inject();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
