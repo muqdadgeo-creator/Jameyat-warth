@@ -99,3 +99,7 @@ html[data-warith-theme="black"] .fdm-filter-banner{color:#f3f7fb}
 .fdm-map-summary span{white-space:nowrap}
 .fdm-map-legend{position:absolute;z-index:650;left:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:5px 9px;max-width:calc(100% - 16px);padding:7px 9px;border:1px solid rgba(255,255,255,.18);border-radius:10px;background:rgba(10,24,35,.9);color:#f5f7fa;font-size:10px;pointer-events:none}
 .fdm-stats-hidden{display:none!important}
+
+/* Statistics are counts, not a second color legend */
+.fdm-map-summary span{color:#f5f7fa;font-weight:600}
+.fdm-map-summary b{color:#f1d18a}
