@@ -8109,6 +8109,26 @@ async function warithSyncPushChanges(entity,force=false){
     const failedKeys=rows.filter(row=>!succeeded.has(row)).map(row=>row.record_key);
     throw new Error('تعذر رفع '+failedKeys.length+' سجل/سجلات من '+entity+'؛ ستتم إعادة المحاولة. المفاتيح: '+failedKeys.slice(0,10).join(','));
   }
+  if(entity==='families'&&!warithSyncPulling&&typeof window.warithResolveFamilyMapCoords==='function'){
+    for(const row of success){
+      if(row.deleted||!row.data)continue;
+      const family=row.data,raw=String(family.map||family.googleMaps||family.maps||family.location||family.coordinates||family.gps||'').trim();
+      if(!raw)continue;
+      try{
+        const {data:existing,error:readError}=await sb.from('family_locations').select('original_location,latitude,longitude,status').eq('family_code',Number(row.record_key)).maybeSingle();
+        if(readError)throw readError;
+        if(existing&&existing.original_location===raw&&existing.latitude!=null&&existing.longitude!=null)continue;
+        const point=await window.warithResolveFamilyMapCoords(raw);
+        if(point){
+          const {error}=await sb.from('family_locations').upsert({family_code:Number(row.record_key),family_name:String(family.head||family.n||('العائلة '+row.record_key)),original_location:raw,latitude:point.lat,longitude:point.lon,source_type:/plus\\s*code|[23456789CFGHJMPQRVWX]{4,8}\\+[23456789CFGHJMPQRVWX]{2,3}/i.test(raw)?'plus_code':/^https?:/i.test(raw)?'google_maps_url':'direct_coordinates',status:'converted',updated_at:row.updated_at||new Date().toISOString()},{onConflict:'family_code'});
+          if(error)throw error;
+        }else if(!existing||existing.original_location!==raw||existing.latitude==null||existing.longitude==null){
+          const {error}=await sb.from('family_locations').upsert({family_code:Number(row.record_key),family_name:String(family.head||family.n||('العائلة '+row.record_key)),original_location:raw,latitude:null,longitude:null,source_type:/[23456789CFGHJMPQRVWX]{4,8}\\+[23456789CFGHJMPQRVWX]{2,3}/i.test(raw)?'plus_code':/^https?:/i.test(raw)?'google_maps_url':'text',status:'needs_review',updated_at:row.updated_at||new Date().toISOString()},{onConflict:'family_code'});
+          if(error)throw error;
+        }
+      }catch(locationError){console.warn('Family location conversion during sync failed:',row.record_key,locationError);}
+    }
+  }
   if(['families','help','programs','inventory'].includes(entity)&&!warithSyncPulling)warithRefreshBeneficiaryCountFromCloud().catch(e=>console.warn('Warith cloud beneficiary count refresh failed:',e));
   return true;
 }
