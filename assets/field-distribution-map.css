@@ -92,3 +92,10 @@ html[data-warith-theme="black"] .fdm-filter-banner{color:#f3f7fb}
 
 /* Geographic search radius */
 .fdm-shell .fdm-filter-banner{border-color:#d4a63a}
+
+#fdmMap{position:relative}
+.fdm-map-summary{position:absolute;z-index:650;right:10px;top:10px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;max-width:calc(100% - 20px);padding:9px 11px;border:1px solid rgba(212,166,58,.75);border-radius:12px;background:rgba(10,24,35,.91);color:#f5f7fa;box-shadow:0 2px 10px rgba(0,0,0,.22);font-size:12px;line-height:1.5;pointer-events:none}
+.fdm-map-summary b{color:#f1d18a}
+.fdm-map-summary span{white-space:nowrap}
+.fdm-map-legend{position:absolute;z-index:650;left:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:5px 9px;max-width:calc(100% - 16px);padding:7px 9px;border:1px solid rgba(255,255,255,.18);border-radius:10px;background:rgba(10,24,35,.9);color:#f5f7fa;font-size:10px;pointer-events:none}
+.fdm-stats-hidden{display:none!important}
