@@ -9,7 +9,7 @@ async function resolveMapCoords(raw){
  const value=String(raw??'').trim(),direct=coords(value);
  if(direct)return direct;
  const inBasra=p=>p&&p.lat>=29.35&&p.lat<=31.25&&p.lon>=47.15&&p.lon<=48.65;
- const googleUrl=/^https?:\\/\\/(?:maps\\.app\\.goo\\.gl|goo\\.gl\\/maps|(?:www\\.)?google\\.[^/]+\\/maps|maps\\.google\\.[^/]+\\/)/i.test(value);
+ const googleUrl=/^https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|(?:www\.)?google\.[^/]+\/maps|maps\.google\.[^/]+\/)/i.test(value);
  if(googleUrl){
   const targets=[value.replace(/^http:/i,'https:'),value.replace(/^https:/i,'http:')];
   for(const target of targets){
@@ -19,11 +19,11 @@ async function resolveMapCoords(raw){
     if(!response.ok)continue;
     const body=(await response.text()).replace(/&amp;/gi,'&');
     const found=coords(body);if(found&&inBasra(found))return found;
-    const candidates=body.match(/https?:\\/\\/[^\\s"'<>]+/gi)||[];
+    const candidates=body.match(/https?:\/\/[^\s"'<>]+/gi)||[];
     for(const link of candidates){
      const c=coords(link);if(c&&inBasra(c))return c;
     }
-    const expanded=body.match(/(?:https?:\\/\\/)?(?:maps\\.app\\.goo\\.gl|goo\\.gl\\/maps)[^\\s"'<>]*/gi)||[];
+    const expanded=body.match(/(?:https?:\/\/)?(?:maps\.app\.goo\.gl|goo\.gl\/maps)[^\s"'<>]*/gi)||[];
     for(const link of expanded){
      const c=coords(link);if(c&&inBasra(c))return c;
     }
@@ -33,7 +33,7 @@ async function resolveMapCoords(raw){
  }
  // Resolve Google Plus Codes only when the text contains a recognizable code;
  // geocoding a general street/address would risk placing a family at an imprecise centroid.
- const plusCode=value.match(/(?:^|[^A-Z0-9])([23456789CFGHJMPQRVWX]{4,8}\\+[23456789CFGHJMPQRVWX]{2,3})(?:[^A-Z0-9]|$)/i);
+ const plusCode=value.match(/(?:^|[^A-Z0-9])([23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3})(?:[^A-Z0-9]|$)/i);
  if(!plusCode)return null;
  const query=value+', أبو الخصيب، البصرة، العراق';
  try{
@@ -58,9 +58,9 @@ window.warithResolveFamilyMapCoords=resolveMapCoords;
 function familyName(f){return f?.head||f?.n||('العائلة '+f?.c);}
 function loadMap(){if(window.L)return Promise.resolve();if(window.__fdmLoad)return window.__fdmLoad;window.__fdmLoad=new Promise((ok,no)=>{let l=document.createElement('link');l.rel='stylesheet';l.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(l);let s=document.createElement('script');s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';s.onload=ok;s.onerror=no;document.head.appendChild(s);});return window.__fdmLoad;}
 function close(){if(trackingWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(trackingWatchId);trackingWatchId=null;}if(map){map.remove();map=null;}$('fdmOverlay')?.remove();}
-function phoneDigits(v){return String(v||'').replace(/[^\\d+]/g,'');}
+function phoneDigits(v){return String(v||'').replace(/[^\d+]/g,'');}
 function phoneLinks(v){
- let n=phoneDigits(v).replace(/^\\+/,'');
+ let n=phoneDigits(v).replace(/^\+/,'');
  if(n.startsWith('00'))n=n.slice(2);
  if(n.startsWith('0'))n='964'+n.slice(1);
  else if(n.startsWith('7'))n='964'+n;
