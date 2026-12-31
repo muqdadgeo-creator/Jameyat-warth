@@ -35,7 +35,7 @@ function clearAreaSearch(){selectedFamilyCode=null;addressFilterTerm='';filtered
 function stats(){
  const scope=mapRows(),visited=scope.filter(x=>x.visited).length,unvisited=scope.length-visited,missing=scope.filter(x=>!x.coords).length;
  $('fdmStats').textContent=scope.length+' عائلة · '+visited+' مستلم · '+unvisited+' غير مستلم · '+missing+' بدون موقع';
- const el=$('fdmMapSummary');if(el)el.innerHTML='<b>'+scope.length+' عائلة</b><span class="fdm-stat-received">مستلم: '+visited+'</span><span class="fdm-stat-pending">غير مستلم: '+unvisited+'</span><span class="fdm-stat-missing">بدون موقع: '+missing+'</span>';const legend=$('fdmMapLegendMissing');if(legend)legend.textContent='⚪ بدون موقع: '+missing;
+ const el=$('fdmMapSummary');if(el)el.innerHTML='<b>'+scope.length+' عائلة</b><span class="fdm-stat-received">مستلم: '+visited+'</span><span class="fdm-stat-pending">غير مستلم: '+unvisited+'</span>';const legend=$('fdmMapLegendMissing');if(legend)legend.textContent='⚪ بدون موقع: '+missing;
 }
 function render(){
  const displayRows=visibleRows();
@@ -88,6 +88,7 @@ async function drawNearestPendingRoute(){
   const d=await res.json();if(d.code!=='Ok'||!d.routes?.[0])throw Error('route');
   if(nearestRouteLayer&&map)map.removeLayer(nearestRouteLayer);
   nearestRouteLayer=L.geoJSON(d.routes[0].geometry,{style:{color:'#dc2626',weight:6,opacity:.95,dashArray:'10 6'}}).addTo(map);
+  if(trackingWatchId!==null){map.fitBounds(nearestRouteLayer.getBounds().pad(.12),{maxZoom:17,animate:true});setTimeout(()=>map.invalidateSize(),180);}
   nearestRouteLayer.bindPopup('أقرب عائلة غير مستلمة: '+esc(familyName(nearest.family))+' · '+fmt(d.routes[0].distance));
   $('fdmStatus').textContent='مسار أقرب عائلة غير مستلمة: '+familyName(nearest.family)+' · '+fmt(d.routes[0].distance)+' · '+Math.max(1,Math.round(d.routes[0].duration/60))+' دقيقة تقريباً.';
  }catch(e){nearestRouteTarget=null;$('fdmStatus').textContent='تعذر رسم مسار أقرب عائلة حالياً؛ بقيت مواقع العوائل ظاهرة.';}
