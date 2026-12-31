@@ -343,7 +343,7 @@ async function buildSmartRoute(){
  }catch(e){$('fdmStatus').textContent='تعذر حساب مسار القيادة. بقي امتداد الشارع ظاهراً إن توفر، ويمكن فتح الملاحة الخارجية.';}
 }
 
-function inject(){let d=$('programDetailOverlay'),bar=$('programShareCount')?.parentElement;if(!d||!bar||$('fdmOpenButton'))return;let b=document.createElement('button');b.id='fdmOpenButton';b.type='button';b.className='action primary';b.textContent='🗺️ الخريطة الميدانية';b.onclick=openMap;bar.appendChild(b);}
+function inject(){const d=$('programDetailOverlay');if(!d||d.querySelector('#fdmOpenButton'))return;const target=d.querySelector('.program-share-actions')||$('programShareCount')?.parentElement||d.querySelector('.card');if(!target)return;const b=document.createElement('button');b.id='fdmOpenButton';b.type='button';b.className='action primary';b.textContent='🗺️ عرض الخريطة';b.title='فتح الخريطة الميدانية لعوائل البرنامج';b.style.cssText='flex:1 1 0;min-width:0;padding:9px 4px;white-space:nowrap;font-size:clamp(10px,2.8vw,14px)';b.onclick=openMap;target.appendChild(b);}
 function start(){new MutationObserver(inject).observe(document.body,{childList:true,subtree:true});inject();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
