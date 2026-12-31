@@ -5,7 +5,55 @@ let rows=[],idx=-1,pos=null,map=null,markers=null,route=null,startPoint=null,sel
 function normalizeCoordinateText(value){return String(value??'').replace(/[٠-٩]/g,ch=>String(ch.charCodeAt(0)-1632)).replace(/[۰-۹]/g,ch=>String(ch.charCodeAt(0)-1776)).replace(/٫/g,'.').replace(/[،٬]/g,',');}
 function coords(raw){let s=normalizeCoordinateText(String(raw||'').replace(/&amp;/gi,'&').replace(/&#x2C;|&#44;/gi,','));try{s=decodeURIComponent(s.replace(/\+/g,'%20'));}catch(e){}const patterns=[/[?&](?:query|q|ll|center|destination|daddr|saddr)=(-?\d+(?:\.\d+)?)(?:%2C|,|%252C|%25252C)(-?\d+(?:\.\d+)?)/i,/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/i,/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/,/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/];for(const re of patterns){const m=s.match(re);if(m){const a=+m[1],b=+m[2];if(Math.abs(a)<=90&&Math.abs(b)<=180)return {lat:a,lon:b};}}return null;}
 function mapLinkCandidates(f){return [f?.map,f?.googleMaps,f?.maps,f?.location,f?.coordinates,f?.gps].map(v=>String(v||'').trim()).filter((v,i,a)=>v&&a.indexOf(v)===i);}
-async function resolveMapCoords(raw){const direct=coords(raw);if(direct)return direct;const url=String(raw||'').trim();if(!/^https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|(?:www\.)?google\.[^/]+\/maps|maps\.google\.[^/]+\/)/i.test(url))return null;const targets=[url.replace(/^http:\/\//i,'https://'),url.replace(/^https:\/\//i,'http://')];for(const target of targets){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);try{const proxy='https://r.jina.ai/'+target;const response=await fetch(proxy,{signal:controller.signal,headers:{Accept:'text/plain'}});if(!response.ok)continue;const body=await response.text();const found=coords(body);if(found)return found;const links=body.match(/https?:\/\/(?:www\.)?google\.[^\s"'<>]+/gi)||[];for(const link of links){const c=coords(link);if(c)return c;} }catch(e){}finally{clearTimeout(timer);}}return null;}
+async function resolveMapCoords(raw){
+ const value=String(raw??'').trim(),direct=coords(value);
+ if(direct)return direct;
+ const inBasra=p=>p&&p.lat>=29.35&&p.lat<=31.25&&p.lon>=47.15&&p.lon<=48.65;
+ const googleUrl=/^https?:\\/\\/(?:maps\\.app\\.goo\\.gl|goo\\.gl\\/maps|(?:www\\.)?google\\.[^/]+\\/maps|maps\\.google\\.[^/]+\\/)/i.test(value);
+ if(googleUrl){
+  const targets=[value.replace(/^http:/i,'https:'),value.replace(/^https:/i,'http:')];
+  for(const target of targets){
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),18000);
+   try{
+    const response=await fetch('https://r.jina.ai/'+target,{signal:controller.signal,headers:{Accept:'text/plain'}});
+    if(!response.ok)continue;
+    const body=(await response.text()).replace(/&amp;/gi,'&');
+    const found=coords(body);if(found&&inBasra(found))return found;
+    const candidates=body.match(/https?:\\/\\/[^\\s"'<>]+/gi)||[];
+    for(const link of candidates){
+     const c=coords(link);if(c&&inBasra(c))return c;
+    }
+    const expanded=body.match(/(?:https?:\\/\\/)?(?:maps\\.app\\.goo\\.gl|goo\\.gl\\/maps)[^\\s"'<>]*/gi)||[];
+    for(const link of expanded){
+     const c=coords(link);if(c&&inBasra(c))return c;
+    }
+   }catch(e){}finally{clearTimeout(timer);}
+  }
+  return null;
+ }
+ // Resolve Google Plus Codes only when the text contains a recognizable code;
+ // geocoding a general street/address would risk placing a family at an imprecise centroid.
+ const plusCode=value.match(/(?:^|[^A-Z0-9])([23456789CFGHJMPQRVWX]{4,8}\\+[23456789CFGHJMPQRVWX]{2,3})(?:[^A-Z0-9]|$)/i);
+ if(!plusCode)return null;
+ const query=value+', أبو الخصيب، البصرة، العراق';
+ try{
+  const url='https://photon.komoot.io/api/?limit=8&lang=ar&q='+encodeURIComponent(query);
+  const response=await fetch(url,{signal:AbortSignal.timeout(12000)});
+  if(response.ok){
+   const data=await response.json(),items=(data.features||[]).map(x=>({lat:+x.geometry?.coordinates?.[1],lon:+x.geometry?.coordinates?.[0]})).filter(inBasra);
+   if(items.length)return items[0];
+  }
+ }catch(e){}
+ try{
+  const params=new URLSearchParams({q:query,format:'jsonv2',limit:'5',countrycodes:'iq','accept-language':'ar'});
+  const response=await fetch('https://nominatim.openstreetmap.org/search?'+params.toString(),{signal:AbortSignal.timeout(12000)});
+  if(response.ok){
+   const data=await response.json(),items=(data||[]).map(x=>({lat:+x.lat,lon:+x.lon})).filter(inBasra);
+   if(items.length)return items[0];
+  }
+ }catch(e){}
+ return null;
+}
 function familyName(f){return f?.head||f?.n||('العائلة '+f?.c);}
 function loadMap(){if(window.L)return Promise.resolve();if(window.__fdmLoad)return window.__fdmLoad;window.__fdmLoad=new Promise((ok,no)=>{let l=document.createElement('link');l.rel='stylesheet';l.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(l);let s=document.createElement('script');s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';s.onload=ok;s.onerror=no;document.head.appendChild(s);});return window.__fdmLoad;}
 function close(){if(trackingWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(trackingWatchId);trackingWatchId=null;}if(map){map.remove();map=null;}$('fdmOverlay')?.remove();}
@@ -34,8 +82,8 @@ function visibleRows(){const base=mapRows();if(selectedFamilyCode!==null)return 
 function clearAreaSearch(){selectedFamilyCode=null;addressFilterTerm='';filteredRows=null;searchCenter=null;startPoint=null;if(radiusLayer&&map){map.removeLayer(radiusLayer);radiusLayer=null;}if(route&&map){map.removeLayer(route);route=null;}if($('fdmAddressSearch'))$('fdmAddressSearch').value='';$('fdmSearchResults').innerHTML='';$('fdmSelectedPlace').innerHTML='';$('fdmStatus').textContent='';render();if(map){const located=rows.filter(r=>r.coords);if(located.length)map.fitBounds(L.featureGroup(located.map(r=>L.marker([r.coords.lat,r.coords.lon]))).getBounds().pad(.15));}}
 function stats(){
  const scope=mapRows(),visited=scope.filter(x=>x.visited).length,unvisited=scope.length-visited,missing=scope.filter(x=>!x.coords).length;
- $('fdmStats').textContent=scope.length+' عائلة · '+visited+' مستلم · '+unvisited+' غير مستلم · '+missing+' بدون موقع';
- const el=$('fdmMapSummary');if(el)el.innerHTML='<b>'+scope.length+' عائلة</b><span class="fdm-stat-received">مستلم: '+visited+'</span><span class="fdm-stat-pending">غير مستلم: '+unvisited+'</span>';const legend=$('fdmMapLegendMissing');if(legend)legend.textContent='⚪ بدون موقع: '+missing;
+ $('fdmStats').textContent=scope.length+' عائلة · '+visited+' مستلم · '+unvisited+' غير مستلم · '+missing+' تحتاج تحديث موقع';
+ const el=$('fdmMapSummary');if(el)el.innerHTML='<b>'+scope.length+' عائلة</b><span class="fdm-stat-received">مستلم: '+visited+'</span><span class="fdm-stat-pending">غير مستلم: '+unvisited+'</span><span class="fdm-stat-missing">تحتاج تحديث موقع: '+missing+'</span>';const legend=$('fdmMapLegendMissing');if(legend)legend.textContent='⚪ تحتاج تحديث موقع: '+missing;
 }
 function render(){
  const displayRows=visibleRows();
