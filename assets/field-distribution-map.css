@@ -103,3 +103,17 @@ html[data-warith-theme="black"] .fdm-filter-banner{color:#f3f7fb}
 /* Statistics are counts, not a second color legend */
 .fdm-map-summary span{color:#f5f7fa;font-weight:600}
 .fdm-map-summary b{color:#f1d18a}
+
+
+/* Field map mobile controls, selected-area zoom and readable statistics */
+.fdm-shell .fdm-search-line input{height:44px;min-height:44px;padding:0 10px!important;line-height:44px;font-size:12px!important;border-radius:10px}
+.fdm-shell .fdm-search-line .fdm-icon-btn{height:44px;width:44px;flex-basis:44px;font-size:24px;line-height:1}
+.fdm-shell .fdm-search-line .fdm-icon-btn#fdmTrack{font-size:25px;font-weight:900;color:#fff;background:#263d50;border-color:#60778a}
+.fdm-shell .fdm-search-line .fdm-icon-btn#fdmTrack[aria-busy="true"]{opacity:.65}
+.fdm-map-summary{right:10px;left:62px;max-width:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 9px;padding:7px 9px;font-size:11px;line-height:1.45}
+.fdm-map-summary>b{grid-column:1/-1}
+.fdm-map-summary span{white-space:normal}
+.fdm-map-summary .fdm-stat-missing{color:#ffd78a;font-weight:900}
+.fdm-map-legend{right:8px;left:8px;justify-content:center;gap:5px 10px;font-size:10px}
+.fdm-map-legend span{white-space:nowrap}
+@media(max-width:700px){.fdm-shell .fdm-search-line{margin-left:44px;gap:5px}.fdm-shell .fdm-search-line input{height:44px;min-height:44px;line-height:44px}.fdm-shell .fdm-search-line .fdm-icon-btn{height:44px;width:44px;flex-basis:44px}.fdm-map-summary{right:8px;left:58px;grid-template-columns:repeat(2,minmax(0,1fr));font-size:10px;padding:6px 8px}.fdm-map-legend{font-size:9px;gap:4px 7px}}
